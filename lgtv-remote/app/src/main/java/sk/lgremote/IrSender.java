@@ -21,6 +21,9 @@ public class IrSender {
     private final ConsumerIrManager irManager;
     private final boolean hasEmitter;
 
+    /** Co sa stalo pri poslednom odoslani — appka to ukazuje v diagnostike. */
+    private volatile String lastResult = "zatiaľ nič neodoslané";
+
     public IrSender(Context context) {
         ConsumerIrManager m =
                 (ConsumerIrManager) context.getSystemService(Context.CONSUMER_IR_SERVICE);
@@ -67,17 +70,103 @@ public class IrSender {
         return sendFrame(frameForObc(obc));
     }
 
-    /** Posle hotovy casovaci vzor na danej nosnej (napr. Kaseikyo na 37 kHz). */
+    /**
+     * Posle hotovy casovaci vzor (napr. Kaseikyo).
+     *
+     * Ak telefon pozadovanu nosnu nepodporuje, pouzije sa najblizsia, ktoru
+     * podporuje. Prijimace v zariadeniach maju toleranciu, takze 38 kHz
+     * namiesto 37 kHz zvyknu prijat — kym odmietnuta frekvencia by
+     * neodoslala vobec nic.
+     */
     public boolean sendPattern(int carrierHz, int[] pattern) {
         if (!hasEmitter) {
+            lastResult = "telefón nemá IR vysielač";
             return false;
         }
+        int carrier = chooseCarrier(carrierHz, carrierRanges());
         try {
-            irManager.transmit(carrierHz, pattern);
+            irManager.transmit(carrier, pattern);
+            lastResult = "odoslané na " + (carrier / 1000.0) + " kHz"
+                    + (carrier != carrierHz ? " (pýtal som " + (carrierHz / 1000.0)
+                    + " kHz, telefón ich nevie)" : "");
             return true;
         } catch (RuntimeException e) {
+            lastResult = "chyba pri vysielaní na " + (carrier / 1000.0) + " kHz: "
+                    + e.getClass().getSimpleName()
+                    + (e.getMessage() == null ? "" : " — " + e.getMessage());
             return false;
         }
+    }
+
+    public String lastResult() {
+        return lastResult;
+    }
+
+    /** Frekvencie, ktore vysielac telefonu podporuje, ako dvojice [od, do]. */
+    public int[][] carrierRanges() {
+        if (!hasEmitter) {
+            return new int[0][];
+        }
+        try {
+            ConsumerIrManager.CarrierFrequencyRange[] ranges = irManager.getCarrierFrequencies();
+            if (ranges == null) {
+                return new int[0][];
+            }
+            int[][] out = new int[ranges.length][];
+            for (int i = 0; i < ranges.length; i++) {
+                out[i] = new int[] {ranges[i].getMinFrequency(), ranges[i].getMaxFrequency()};
+            }
+            return out;
+        } catch (RuntimeException e) {
+            return new int[0][];
+        }
+    }
+
+    /** Ludsky popis podporovanych frekvencii, napr. "30–60 kHz". */
+    public String describeCarriers() {
+        int[][] ranges = carrierRanges();
+        if (ranges.length == 0) {
+            return "telefón nehlási podporované frekvencie";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int[] r : ranges) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            if (r[0] == r[1]) {
+                sb.append(r[0] / 1000.0).append(" kHz");
+            } else {
+                sb.append(r[0] / 1000.0).append("–").append(r[1] / 1000.0).append(" kHz");
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Vyberie nosnu: pozadovanu, ak ju telefon vie, inak najblizsiu podporovanu.
+     * Bez udajov o podpore sa necha pozadovana — nic lepsie nevieme.
+     */
+    public static int chooseCarrier(int wanted, int[][] ranges) {
+        if (ranges == null || ranges.length == 0) {
+            return wanted;
+        }
+        int best = wanted;
+        int bestDistance = Integer.MAX_VALUE;
+        for (int[] r : ranges) {
+            if (r == null || r.length < 2) {
+                continue;
+            }
+            if (wanted >= r[0] && wanted <= r[1]) {
+                return wanted;
+            }
+            int candidate = wanted < r[0] ? r[0] : r[1];
+            int distance = Math.abs(candidate - wanted);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     /** Posle lubovolny 32-bitovy ramec (pre skener a vlastne kody). */

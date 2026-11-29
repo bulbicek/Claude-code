@@ -126,7 +126,9 @@ public class KaseikyoScannerActivity extends Activity {
 
     private void send() {
         ir.sendPattern(Kaseikyo.CARRIER_HZ,
-                Kaseikyo.buildPattern(device, subdevice, function));
+                Kaseikyo.buildPress(device, subdevice, function, 2));
+        readout.setText(String.format("podskupina %02X · tlačidlo %02X — %s",
+                subdevice, function, ir.lastResult()));
     }
 
     private void updateReadout() {

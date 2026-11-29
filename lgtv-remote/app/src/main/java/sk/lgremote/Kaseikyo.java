@@ -29,6 +29,8 @@ public final class Kaseikyo {
     private static final int LEAD_ON = UNIT * 8;    // 3456
     private static final int LEAD_OFF = UNIT * 4;   // 1728
     private static final int ONE_OFF = UNIT * 3;    // 1296
+    /** Medzera medzi opakovaniami ramca, ako ju robi povodny ovladac. */
+    public static final int REPEAT_GAP = UNIT * 173;  // 74 736
 
     private Kaseikyo() {}
 
@@ -37,7 +39,27 @@ public final class Kaseikyo {
         return (device ^ subdevice ^ function) & 0xFF;
     }
 
-    /** Casovaci vzor pre jedno stlacenie. */
+    /**
+     * Stlacenie tak, ako ho vysiela skutocny ovladac: ten isty ramec
+     * niekolkokrat po sebe s medzerou. Niektore prijimace Panasonic jeden
+     * osamoteny ramec ignoruju.
+     */
+    public static int[] buildPress(int device, int subdevice, int function, int frames) {
+        int[] frame = buildPattern(device, subdevice, function);
+        int count = Math.max(1, frames);
+        int[] out = new int[frame.length * count + (count - 1)];
+        int pos = 0;
+        for (int n = 0; n < count; n++) {
+            if (n > 0) {
+                out[pos++] = REPEAT_GAP;   // ramec konci impulzom, takze medzera je "vypnute"
+            }
+            System.arraycopy(frame, 0, out, pos, frame.length);
+            pos += frame.length;
+        }
+        return out;
+    }
+
+    /** Casovaci vzor pre jeden ramec. */
     public static int[] buildPattern(int device, int subdevice, int function) {
         int[] bytes = {
                 VENDOR_LOW, VENDOR_HIGH,

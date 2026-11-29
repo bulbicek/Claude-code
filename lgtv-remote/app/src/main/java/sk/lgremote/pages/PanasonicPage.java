@@ -2,10 +2,12 @@ package sk.lgremote.pages;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import sk.lgremote.IrSender;
 import sk.lgremote.Kaseikyo;
@@ -23,24 +25,24 @@ import static sk.lgremote.Ui.row;
 import static sk.lgremote.Ui.sectionLabel;
 
 /**
- * Soundbar Panasonic SC-HTB100 — infracerveny, protokol Kaseikyo.
+ * Soundbar Panasonic SC-HTB100 — len to, co sa naozaj pouziva:
+ * zapnut/vypnut, hlasitost, Bluetooth a navrat na zdroj.
  *
- * Kody pochadzaju z databazy pre seriu SC-HTB a su overene: nase
- * kodovanie vyraba presne tie casovania, ktore su v nej ulozene.
- * Hlasitost a stlmenie potvrdzuje aj druha, nezavisla databaza.
+ * Kody (protokol Kaseikyo, zariadenie A0) sa zhoduju v dvoch nezavislych
+ * zdrojoch: v databaze pre seriu SC-HTB aj v zazname zo skutocneho
+ * prijimaca (Tasmota, soundbar Panasonic). Bluetooth pochadza z toho
+ * zaznamu a v databaze vystupoval ako nepomenovane tlacidlo.
  */
 public class PanasonicPage implements RemotePage {
 
-    /** Zariadenie A0 = zvukova technika Panasonic. */
     private static final int DEVICE = 0xA0;
 
-    // Podskupiny, v ktorych tlacidla zijú
-    private static final int S_MAIN = 0x00;
-    private static final int S_SOUND = 0x14;
-    private static final int S_MENU = 0x1C;
+    /** Kolko ramcov vyslat na jedno stlacenie — ako pri skutocnom ovladaci. */
+    private static final int FRAMES = 2;
 
     private Activity activity;
     private IrSender ir;
+    private TextView diagnostics;
 
     @Override
     public String title() {
@@ -76,69 +78,62 @@ public class PanasonicPage implements RemotePage {
         }
 
         root.addView(sectionLabel(a, "Napájanie"));
-        root.addView(row(a,
-                key("⏻ 00", S_MAIN, 0x3D, false, DANGER, TEXT),
-                key("⏻ 1C", S_MENU, 0x3D, false, DANGER, TEXT)));
-        root.addView(row(a,
-                key("Zap 00", S_MAIN, 0x3E, false, 0xFF15803D, TEXT),
-                key("Zap 1C", S_MENU, 0x3E, false, 0xFF15803D, TEXT),
-                key("Vyp 00", S_MAIN, 0x3F, false, 0xFF7F1D1D, TEXT),
-                key("Vyp 1C", S_MENU, 0x3F, false, 0xFF7F1D1D, TEXT)));
-        root.addView(Ui.note(a,
-                "Napájanie má zatiaľ viac verzií, lebo databázy sa v ňom nezhodujú. "
-                + "Skús ich po poradí a napíš mi, ktorá zabrala — ostatné potom "
-                + "odstránim.", MUTED));
+        root.addView(tall(row(a, key("⏻  Zapnúť / Vypnúť", 0x00, 0x3D, false, DANGER))));
 
         root.addView(sectionLabel(a, "Hlasitosť"));
-        root.addView(row(a,
-                key("Hlas −", S_MAIN, 0x21, true),
-                key("🔇", S_MAIN, 0x32, false, ACCENT, TEXT),
-                key("Hlas +", S_MAIN, 0x20, true)));
+        root.addView(tall(row(a,
+                key("Hlas −", 0x00, 0x21, true, SURFACE),
+                key("🔇", 0x00, 0x32, false, SURFACE),
+                key("Hlas +", 0x00, 0x20, true, SURFACE))));
 
-        root.addView(sectionLabel(a, "Vstupy"));
-        root.addView(row(a,
-                key("Zdroj", S_MAIN, 0x86, false, ACCENT, TEXT),
-                key("TV", S_MAIN, 0x9C, false),
-                key("Line", S_MAIN, 0x9A, false),
-                key("BD/DVD", S_MAIN, 0x9F, false)));
+        root.addView(sectionLabel(a, "Zdroj zvuku"));
+        root.addView(tall(row(a,
+                key("Bluetooth", 0x1C, 0xA0, false, ACCENT),
+                key("Prepnúť zdroj", 0x00, 0x86, false, SURFACE))));
 
-        root.addView(sectionLabel(a, "Zvuk"));
-        root.addView(row(a,
-                key("Režim zvuku", S_SOUND, 0xB0, false),
-                key("Efekt", S_MENU, 0xB0, false)));
-        root.addView(row(a,
-                key("Dialóg −", S_SOUND, 0xEC, false),
-                key("Dialóg +", S_SOUND, 0xEB, false)));
-        root.addView(row(a,
-                key("Basy −", S_SOUND, 0xBD, false),
-                key("Basy +", S_SOUND, 0xBC, false)));
+        root.addView(sectionLabel(a, "Diagnostika"));
+        diagnostics = new TextView(a);
+        diagnostics.setTextColor(MUTED);
+        diagnostics.setTextSize(12);
+        diagnostics.setTypeface(android.graphics.Typeface.MONOSPACE);
+        diagnostics.setGravity(Gravity.START);
+        diagnostics.setPadding(dp(a, 12), dp(a, 12), dp(a, 12), dp(a, 12));
+        diagnostics.setBackground(Ui.pill(a, 0xFF1A1424, 12));
+        root.addView(diagnostics);
+        refreshDiagnostics();
 
-        root.addView(sectionLabel(a, "Menu"));
-        root.addView(row(a,
-                key("▲", S_MENU, 0xFC, false),
-                key("OK", S_MENU, 0xFB, false, ACCENT, TEXT),
-                key("▼", S_MENU, 0xFD, false)));
-        root.addView(row(a, key("Nastavenie", S_MENU, 0xB5, false)));
-
-        root.addView(Ui.note(a,
-                "Bluetooth a tlačidlá prehrávania v databáze neboli — "
-                + "ich kódy sa dajú nájsť skenerom nižšie.", MUTED));
-
-        root.addView(sectionLabel(a, "Hľadanie ďalších tlačidiel"));
-        root.addView(row(a, button(a, "Skener Kaseikyo", SURFACE, MUTED, false,
+        root.addView(sectionLabel(a, "Ak niečo nefunguje"));
+        root.addView(row(a, button(a, "Skener kódov", SURFACE, MUTED, false,
                 () -> activity.startActivity(
                         new Intent(activity, KaseikyoScannerActivity.class)))));
         return scroll;
     }
 
-    private Button key(String label, int subdevice, int function, boolean repeat) {
-        return key(label, subdevice, function, repeat, SURFACE, TEXT);
+    /** Vyssie tlacidla — stranka ma len par funkcii, nech sa dobre trafia. */
+    private LinearLayout tall(LinearLayout row) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+            lp.height = dp(activity, 72);
+            child.setLayoutParams(lp);
+        }
+        return row;
     }
 
     private Button key(String label, final int subdevice, final int function,
-                       boolean repeat, int fill, int textColor) {
-        return button(activity, label, fill, textColor, repeat,
-                () -> ir.sendPattern(Kaseikyo.CARRIER_HZ,
-                        Kaseikyo.buildPattern(DEVICE, subdevice, function)));
+                       boolean repeat, int fill) {
+        return button(activity, label, fill, TEXT, repeat, () -> {
+            ir.sendPattern(Kaseikyo.CARRIER_HZ,
+                    Kaseikyo.buildPress(DEVICE, subdevice, function, FRAMES));
+            refreshDiagnostics();
+        });
+    }
+
+    private void refreshDiagnostics() {
+        if (diagnostics == null) {
+            return;
+        }
+        diagnostics.setText("vysielač telefónu: " + ir.describeCarriers()
+                + "\nposledné stlačenie: " + ir.lastResult());
     }
 }
