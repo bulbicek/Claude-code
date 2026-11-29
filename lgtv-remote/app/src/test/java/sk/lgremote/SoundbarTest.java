@@ -57,39 +57,53 @@ public class SoundbarTest {
         assertArrayEquals(zTasmoty(0x400405006164L), Kaseikyo.buildPattern(0xA0, 0x00, 0x86));
     }
 
-    // ---------- opakovanie ramca ----------
+    // ---------- limit vysielaca ----------
 
+    /**
+     * Vysielac v Xiaomi telefonoch zvladne najviac 4096 period nosnej naraz.
+     * Kazdy Panasonic ramec — aj ten najdlhsi mozny — sa musi zmestit pri
+     * oboch nosnych, ktore pre neho pripadaju do uvahy.
+     */
     @Test
-    public void stlacenieObsahujeRamecDvakratSMedzerou() {
-        int[] ramec = Kaseikyo.buildPattern(0xA0, 0x00, 0x3D);
-        int[] stlacenie = Kaseikyo.buildPress(0xA0, 0x00, 0x3D, 2);
-
-        assertEquals("dva ramce a medzera", ramec.length * 2 + 1, stlacenie.length);
-        int[] prvy = new int[ramec.length];
-        int[] druhy = new int[ramec.length];
-        System.arraycopy(stlacenie, 0, prvy, 0, ramec.length);
-        System.arraycopy(stlacenie, ramec.length + 1, druhy, 0, ramec.length);
-        assertArrayEquals("prvy ramec", ramec, prvy);
-        assertEquals("medzera medzi ramcami", Kaseikyo.REPEAT_GAP, stlacenie[ramec.length]);
-        assertArrayEquals("druhy ramec", ramec, druhy);
-    }
-
-    @Test
-    public void jedenRamecJeObycajnyVzor() {
-        assertArrayEquals(Kaseikyo.buildPattern(0xA0, 0x00, 0x20),
-                Kaseikyo.buildPress(0xA0, 0x00, 0x20, 1));
-    }
-
-    @Test
-    public void stlacenieSaZmestiDoLimituAndroidu() {
-        // ConsumerIrManager odmietne vzor dlhsi nez dve sekundy.
-        long spolu = 0;
-        for (int v : Kaseikyo.buildPress(0xA0, 0x1C, 0xA0, 2)) {
-            spolu += v;
+    public void kazdyRamecSaZmestiDoVysielaca() {
+        int[] subdevices = {0x00, 0x14, 0x1C, 0xFF};
+        for (int carrier : new int[] {36000, 38000}) {
+            for (int s : subdevices) {
+                for (int f = 0; f < 256; f++) {
+                    int n = IrSender.carrierPeriods(carrier, Kaseikyo.buildPattern(0xA0, s, f));
+                    org.junit.Assert.assertTrue(
+                            String.format("ramec A0 %02X %02X na %d Hz ma %d period", s, f, carrier, n),
+                            n <= IrSender.MAX_PERIODS);
+                }
+            }
         }
-        org.junit.Assert.assertTrue("stlacenie trva " + spolu + " µs", spolu < 2_000_000);
-        // stridanie zapnute/vypnute sa nesmie rozbit: neparny pocet, konci impulzom
-        assertEquals(1, Kaseikyo.buildPress(0xA0, 0x1C, 0xA0, 2).length % 2);
+    }
+
+    @Test
+    public void lgRamecSaZmestiTiez() {
+        int n = IrSender.carrierPeriods(38000, IrSender.buildPattern(0x20DF10EFL));
+        org.junit.Assert.assertTrue("LG ramec ma " + n + " period", n <= IrSender.MAX_PERIODS);
+    }
+
+    /**
+     * Toto bola chyba: dva ramce s medzerou v jednom vzore. Ovladac ich
+     * odmietne, Android to zamlci a z telefonu nevyjde nic.
+     */
+    @Test
+    public void dvaRamceSMedzerouSaNezmestia() {
+        int[] ramec = Kaseikyo.buildPattern(0xA0, 0x00, 0x3D);
+        int[] dva = new int[ramec.length * 2 + 1];
+        System.arraycopy(ramec, 0, dva, 0, ramec.length);
+        dva[ramec.length] = 74736;
+        System.arraycopy(ramec, 0, dva, ramec.length + 1, ramec.length);
+        org.junit.Assert.assertTrue(IrSender.carrierPeriods(36000, dva) > IrSender.MAX_PERIODS);
+    }
+
+    @Test
+    public void periodySaPocitajuAkoVOvladaci() {
+        assertEquals(38, IrSender.carrierPeriods(38000, new int[] {1000}));
+        assertEquals(36, IrSender.carrierPeriods(36000, new int[] {1000}));
+        assertEquals(76, IrSender.carrierPeriods(38000, new int[] {1000, 1000}));
     }
 
     // ---------- vyber frekvencie ----------

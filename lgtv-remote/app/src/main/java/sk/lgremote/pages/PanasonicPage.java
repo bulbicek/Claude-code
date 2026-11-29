@@ -37,8 +37,12 @@ public class PanasonicPage implements RemotePage {
 
     private static final int DEVICE = 0xA0;
 
-    /** Kolko ramcov vyslat na jedno stlacenie — ako pri skutocnom ovladaci. */
-    private static final int FRAMES = 2;
+    /**
+     * Nosna, o ktoru stranka ziada. Panasonic pouziva 36,7 kHz; telefon vie
+     * len pevne hodnoty, z ktorych su najblizsie 36 a 38 kHz. Da sa prepnut
+     * v diagnostike, keby prijimac jednu z nich nebral.
+     */
+    private int carrier = 36000;
 
     private Activity activity;
     private IrSender ir;
@@ -100,6 +104,9 @@ public class PanasonicPage implements RemotePage {
         diagnostics.setPadding(dp(a, 12), dp(a, 12), dp(a, 12), dp(a, 12));
         diagnostics.setBackground(Ui.pill(a, 0xFF1A1424, 12));
         root.addView(diagnostics);
+        root.addView(row(a,
+                button(a, "Nosná 36 kHz", SURFACE, TEXT, false, () -> setCarrier(36000)),
+                button(a, "Nosná 38 kHz", SURFACE, TEXT, false, () -> setCarrier(38000))));
         refreshDiagnostics();
 
         root.addView(sectionLabel(a, "Ak niečo nefunguje"));
@@ -123,10 +130,14 @@ public class PanasonicPage implements RemotePage {
     private Button key(String label, final int subdevice, final int function,
                        boolean repeat, int fill) {
         return button(activity, label, fill, TEXT, repeat, () -> {
-            ir.sendPattern(Kaseikyo.CARRIER_HZ,
-                    Kaseikyo.buildPress(DEVICE, subdevice, function, FRAMES));
+            ir.sendPattern(carrier, Kaseikyo.buildPattern(DEVICE, subdevice, function));
             refreshDiagnostics();
         });
+    }
+
+    private void setCarrier(int hz) {
+        carrier = hz;
+        refreshDiagnostics();
     }
 
     private void refreshDiagnostics() {
@@ -134,6 +145,9 @@ public class PanasonicPage implements RemotePage {
             return;
         }
         diagnostics.setText("vysielač telefónu: " + ir.describeCarriers()
-                + "\nposledné stlačenie: " + ir.lastResult());
+                + "\nzvolená nosná: " + (carrier / 1000) + " kHz"
+                + "\nposledné stlačenie: " + ir.lastResult()
+                + "\n\n„systém prijal\" znamená, že Android signál nezamietol; "
+                + "či ho hardvér naozaj vyslal, Android neoznámi.");
     }
 }

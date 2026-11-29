@@ -106,6 +106,34 @@ Two of these are worth highlighting to users because the original remote lacks t
 3D on LG 3D sets is OBC 220 (`0x20DF3BC4`); this comes from a newer model's table and is
 not verified on 2011 hardware.
 
+## Panasonic (Kaseikyo)
+
+Panasonic does not use NEC. Kaseikyo is 48 bits at a nominal 36.7 kHz: bytes `02 20`
+(vendor 0x2002), device D, subdevice S, function F, and the checksum `D ^ S ^ F`, each
+sent least-significant bit first. Unit 432 µs: lead-in 8 on / 4 off, bit 0 = 1/1,
+bit 1 = 1/3, trailer 1 unit.
+
+Panasonic audio is device `A0`. Verified on soundbars by two independent sources:
+
+| Function | S | F |
+|---|---|---|
+| Power toggle | 00 | 3D |
+| Volume + / − | 00 | 20 / 21 |
+| Mute | 00 | 32 |
+| Input | 00 | 86 |
+| Bluetooth | 1C | A0 |
+
+Across Panasonic product lines function `3D` is a toggle, `3E` power on, `3F` power off.
+
+Tasmota and IRremoteESP8266 print Kaseikyo as a 48-bit number sent most-significant
+bit first, which makes every byte appear **bit-reversed**: `0x40040500BCB9` is
+`02 20 A0 00 3D 9D`. Flipper `.ir` files in `type: parsed` form pack the fields
+differently again (see `infrared_encoder_kaseikyo.c` in the Flipper firmware). Convert
+before comparing, and test the conversion against a raw capture.
+
+Mind the phone's transmitter limits — see "The app says sent but nothing comes out"
+in `pitfalls.md`. A single Kaseikyo frame is fine; repeated frames in one pattern are not.
+
 ## Finding codes for other brands
 
 Two databases are worth searching:

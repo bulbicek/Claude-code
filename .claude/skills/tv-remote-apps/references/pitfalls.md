@@ -83,3 +83,33 @@ answer. Say so rather than iterating on retry logic.
 While investigating, replace long connection attempts with a short probe to the port.
 Six ten-second attempts take a minute and bury the real message; eight two-second probes
 give a clear answer quickly.
+
+## The app says "sent" but nothing comes out of the phone
+
+**Symptom** — one device works from the phone and another never reacts to anything,
+not even a scanner sweep. The app reports success on every press.
+
+**Cause** — three layers between the app and the LED can drop a signal, and none of
+them tells the app:
+
+1. **Carrier frequency.** Phones often support only discrete carriers. A Xiaomi phone
+   reported exactly 30, 33, 36, 38, 40 and 56 kHz — Panasonic's 36.7–37 kHz is not
+   among them. `getCarrierFrequencies()` says what is available; ask it.
+2. **Pattern length.** Xiaomi phones drive the LED through the Linux `ir-spi` driver,
+   which in kernels 4.19 to 5.15 holds at most **4096 carrier periods** per
+   transmission (`IR_SPI_MAX_BUFSIZE`) and returns `-EINVAL` beyond that. That is about
+   108 ms at 38 kHz. One NEC or Kaseikyo frame fits easily; two Kaseikyo frames with
+   the standard 74.7 ms gap (≈193 ms, ≈7000 periods) do not.
+3. **Android itself.** `ConsumerIrService.transmit` only *logs* a HAL error
+   (`Slog.e("Error transmitting: …")`) and returns normally. A successful `transmit()`
+   call means Android accepted the request, not that the LED fired.
+
+**Fix** — send one frame per `transmit()` call and repeat with further calls; pick
+the nearest supported carrier (receivers tolerate 36 or 38 kHz for a 36.7 kHz
+protocol); compute the carrier periods of every pattern yourself and refuse to send
+anything over the limit, with a visible message; and word the diagnostics honestly —
+"accepted by the system", not "sent".
+
+A working device on the same phone (here an LG TV at 38 kHz with 68 ms frames) is
+strong evidence the codes for the failing one are not the problem. Check the transport
+before doubting the codes — in this case the codes were right from the start.

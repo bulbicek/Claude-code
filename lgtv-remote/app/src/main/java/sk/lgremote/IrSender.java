@@ -16,6 +16,16 @@ import android.hardware.ConsumerIrManager;
 public class IrSender {
 
     private static final int CARRIER_HZ = 38000;
+
+    /**
+     * Najviac period nosnej v jednom vysielani.
+     *
+     * Xiaomi telefony maju vysielac na linuxovom ovladaci ir-spi a ten
+     * (jadra 4.19 az 5.15) ma buffer na 4096 period. Dlhsi vzor ovladac
+     * odmietne — a Android tu chybu len zapise do systemoveho logu, appke
+     * ohlasi uspech. Preto to kontrolujeme sami, s malou rezervou.
+     */
+    public static final int MAX_PERIODS = 4000;
     private static final int LG_PREFIX  = 0x20DF;
 
     private final ConsumerIrManager irManager;
@@ -84,18 +94,45 @@ public class IrSender {
             return false;
         }
         int carrier = chooseCarrier(carrierHz, carrierRanges());
+        int periods = carrierPeriods(carrier, pattern);
+        String trvanie = String.format(java.util.Locale.ROOT, "%.0f ms",
+                totalMicros(pattern) / 1000.0);
+        if (periods > MAX_PERIODS) {
+            // Ovladac by vzor odmietol a Android by o tom pomlcal.
+            lastResult = "NEODOSLANÉ — vzor je pre vysielač príliš dlhý (" + trvanie
+                    + ", " + periods + " periód, limit " + MAX_PERIODS + ")";
+            return false;
+        }
         try {
             irManager.transmit(carrier, pattern);
-            lastResult = "odoslané na " + (carrier / 1000.0) + " kHz"
+            lastResult = "systém prijal: " + (carrier / 1000) + " kHz, " + trvanie
+                    + ", " + periods + " periód"
                     + (carrier != carrierHz ? " (pýtal som " + (carrierHz / 1000.0)
                     + " kHz, telefón ich nevie)" : "");
             return true;
         } catch (RuntimeException e) {
-            lastResult = "chyba pri vysielaní na " + (carrier / 1000.0) + " kHz: "
+            lastResult = "chyba pri vysielaní na " + (carrier / 1000) + " kHz: "
                     + e.getClass().getSimpleName()
                     + (e.getMessage() == null ? "" : " — " + e.getMessage());
             return false;
         }
+    }
+
+    /** Kolko period nosnej vzor zaberie — tak, ako to pocita ovladac. */
+    public static int carrierPeriods(int carrierHz, int[] pattern) {
+        long total = 0;
+        for (int d : pattern) {
+            total += Math.round((double) d * carrierHz / 1_000_000.0);
+        }
+        return (int) Math.min(Integer.MAX_VALUE, total);
+    }
+
+    private static long totalMicros(int[] pattern) {
+        long total = 0;
+        for (int d : pattern) {
+            total += d;
+        }
+        return total;
     }
 
     public String lastResult() {
@@ -171,14 +208,6 @@ public class IrSender {
 
     /** Posle lubovolny 32-bitovy ramec (pre skener a vlastne kody). */
     public boolean sendFrame(long frame) {
-        if (!hasEmitter) {
-            return false;
-        }
-        try {
-            irManager.transmit(CARRIER_HZ, buildPattern(frame));
-            return true;
-        } catch (RuntimeException e) {
-            return false;
-        }
+        return sendPattern(CARRIER_HZ, buildPattern(frame));
     }
 }

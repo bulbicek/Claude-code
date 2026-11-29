@@ -20,7 +20,11 @@ package sk.lgremote;
  */
 public final class Kaseikyo {
 
-    public static final int CARRIER_HZ = 37000;
+    /**
+     * Menovita nosna protokolu. Telefony ju casto nevedia presne — Xiaomi
+     * napriklad len 36 alebo 38 kHz — a prijimace to beru s toleranciou.
+     */
+    public static final int CARRIER_HZ = 36700;
 
     private static final int VENDOR_LOW = 0x02;   // 0x2002 = Panasonic
     private static final int VENDOR_HIGH = 0x20;
@@ -29,8 +33,6 @@ public final class Kaseikyo {
     private static final int LEAD_ON = UNIT * 8;    // 3456
     private static final int LEAD_OFF = UNIT * 4;   // 1728
     private static final int ONE_OFF = UNIT * 3;    // 1296
-    /** Medzera medzi opakovaniami ramca, ako ju robi povodny ovladac. */
-    public static final int REPEAT_GAP = UNIT * 173;  // 74 736
 
     private Kaseikyo() {}
 
@@ -39,25 +41,12 @@ public final class Kaseikyo {
         return (device ^ subdevice ^ function) & 0xFF;
     }
 
-    /**
-     * Stlacenie tak, ako ho vysiela skutocny ovladac: ten isty ramec
-     * niekolkokrat po sebe s medzerou. Niektore prijimace Panasonic jeden
-     * osamoteny ramec ignoruju.
+    /*
+     * Opakovanie ramca do jedneho vzoru tu zamerne nie je. Dva ramce
+     * s medzerou trvaju asi 193 ms a to je nad limitom vysielaca v Xiaomi
+     * telefonoch (pozri IrSender.MAX_PERIODS) — signal by sa vobec
+     * nevyslal. Opakuje sa radsej dalsim samostatnym vysielanim.
      */
-    public static int[] buildPress(int device, int subdevice, int function, int frames) {
-        int[] frame = buildPattern(device, subdevice, function);
-        int count = Math.max(1, frames);
-        int[] out = new int[frame.length * count + (count - 1)];
-        int pos = 0;
-        for (int n = 0; n < count; n++) {
-            if (n > 0) {
-                out[pos++] = REPEAT_GAP;   // ramec konci impulzom, takze medzera je "vypnute"
-            }
-            System.arraycopy(frame, 0, out, pos, frame.length);
-            pos += frame.length;
-        }
-        return out;
-    }
 
     /** Casovaci vzor pre jeden ramec. */
     public static int[] buildPattern(int device, int subdevice, int function) {
