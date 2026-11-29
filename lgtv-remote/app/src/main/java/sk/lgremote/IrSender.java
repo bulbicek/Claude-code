@@ -3,6 +3,10 @@ package sk.lgremote;
 import android.content.Context;
 import android.hardware.ConsumerIrManager;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * Posiela NEC ramce cez IR vysielac telefonu.
  *
@@ -33,6 +37,21 @@ public class IrSender {
 
     /** Co sa stalo pri poslednom odoslani — appka to ukazuje v diagnostike. */
     private volatile String lastResult = "zatiaľ nič neodoslané";
+
+    /**
+     * Pauza medzi opakovaniami ramca. Povodny ovladac Panasonic necha medzi
+     * ramcami asi 75 ms; samotne volanie transmit() caka, kym sa ramec
+     * odvysiela, takze pauza zacina az po nom.
+     */
+    public static final int REPEAT_PAUSE_MS = 70;
+
+    /** Vysielanie v pozadi: viac ramcov s pauzami by inak zablokovalo obrazovku. */
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ir-sender");
+        t.setDaemon(true);
+        return t;
+    });
+    private final AtomicBoolean busy = new AtomicBoolean(false);
 
     public IrSender(Context context) {
         ConsumerIrManager m =
@@ -116,6 +135,50 @@ public class IrSender {
                     + (e.getMessage() == null ? "" : " — " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Posle ten isty ramec niekolkokrat, kazdy ako samostatne vysielanie.
+     *
+     * Skutocny ovladac pri stlaceni vysle ramec viackrat a niektore prijimace
+     * osamoteny ramec ignoruju. Do jedneho vzoru sa to nezmesti (limit
+     * vysielaca), preto ide kazdy ramec zvlast s pauzou.
+     *
+     * Kym predchadzajuce stlacenie este bezi, nove sa zahodi — pri drzani
+     * tlacidla tak ide plynuly prud ramcov namiesto narastajuceho radu.
+     *
+     * @param done zavola sa po odvysielani, na vlakne v pozadi
+     * @return false, ak sa este vysiela predchadzajuce stlacenie
+     */
+    public boolean sendFramesAsync(final int carrierHz, final int[] frame, final int frames,
+                                   final Runnable done) {
+        if (!busy.compareAndSet(false, true)) {
+            return false;
+        }
+        WORKER.execute(() -> {
+            try {
+                int count = Math.max(1, frames);
+                for (int i = 0; i < count; i++) {
+                    if (!sendPattern(carrierHz, frame)) {
+                        break;
+                    }
+                    if (i < count - 1) {
+                        Thread.sleep(REPEAT_PAUSE_MS);
+                    }
+                }
+                if (count > 1) {
+                    lastResult = lastResult + " · " + count + "× rámec";
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                busy.set(false);
+                if (done != null) {
+                    done.run();
+                }
+            }
+        });
+        return true;
     }
 
     /** Kolko period nosnej vzor zaberie — tak, ako to pocita ovladac. */

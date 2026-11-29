@@ -44,6 +44,12 @@ public class PanasonicPage implements RemotePage {
      */
     private int carrier = 36000;
 
+    /**
+     * Kolko ramcov vyslat na stlacenie. Skutocny ovladac ich posiela viac
+     * a niektore prijimace osamoteny ramec ignoruju.
+     */
+    private int frames = 3;
+
     private Activity activity;
     private IrSender ir;
     private TextView diagnostics;
@@ -107,6 +113,9 @@ public class PanasonicPage implements RemotePage {
         root.addView(row(a,
                 button(a, "Nosná 36 kHz", SURFACE, TEXT, false, () -> setCarrier(36000)),
                 button(a, "Nosná 38 kHz", SURFACE, TEXT, false, () -> setCarrier(38000))));
+        root.addView(row(a,
+                button(a, "1× rámec", SURFACE, TEXT, false, () -> setFrames(1)),
+                button(a, "3× rámec", SURFACE, TEXT, false, () -> setFrames(3))));
         refreshDiagnostics();
 
         root.addView(sectionLabel(a, "Ak niečo nefunguje"));
@@ -129,14 +138,18 @@ public class PanasonicPage implements RemotePage {
 
     private Button key(String label, final int subdevice, final int function,
                        boolean repeat, int fill) {
-        return button(activity, label, fill, TEXT, repeat, () -> {
-            ir.sendPattern(carrier, Kaseikyo.buildPattern(DEVICE, subdevice, function));
-            refreshDiagnostics();
-        });
+        return button(activity, label, fill, TEXT, repeat, () ->
+                ir.sendFramesAsync(carrier, Kaseikyo.buildPattern(DEVICE, subdevice, function),
+                        frames, () -> activity.runOnUiThread(this::refreshDiagnostics)));
     }
 
     private void setCarrier(int hz) {
         carrier = hz;
+        refreshDiagnostics();
+    }
+
+    private void setFrames(int count) {
+        frames = count;
         refreshDiagnostics();
     }
 
@@ -145,7 +158,7 @@ public class PanasonicPage implements RemotePage {
             return;
         }
         diagnostics.setText("vysielač telefónu: " + ir.describeCarriers()
-                + "\nzvolená nosná: " + (carrier / 1000) + " kHz"
+                + "\nzvolená nosná: " + (carrier / 1000) + " kHz, " + frames + "× rámec"
                 + "\nposledné stlačenie: " + ir.lastResult()
                 + "\n\n„systém prijal\" znamená, že Android signál nezamietol; "
                 + "či ho hardvér naozaj vyslal, Android neoznámi.");
