@@ -1505,7 +1505,29 @@ function heroXp(v){
 
 /* ---------- physics ---------- */
 const STEP=.06;
+// the Riť is big and round: test her whole footprint against the blocks, not just her centre
+const FOOTK=[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>[Math.cos(k/12*TAU),Math.sin(k/12*TAU)]);
+const gAt=(x,y)=>groundAt(clamp(x,0,N-.001),clamp(y,0,N-.001));
+function footMax(x,y,r){let m=gAt(x,y);for(const [c,s_] of FOOTK){const g=gAt(x+c*r,y+s_*r);if(g>m)m=g}for(const [c,s_] of FOOTK){const g=gAt(x+c*r*.55,y+s_*r*.55);if(g>m)m=g}return m}
+const buttR=()=>.56*ritScale();
+function buttBody(b,dt,bounce,fric){
+  const R=buttR(),lim=Math.min(R,N/2-.2);
+  b.vz-=G*dt;b.blk=false;
+  // pushed into a block (crowding, growing, spawning)? slide back out along the free side
+  let px=0,py=0,hit=0;for(const [c,s_] of FOOTK)for(const f of [1,.55]){if(gAt(b.x+c*R*f,b.y+s_*R*f)>b.z+STEP){px-=c*f;py-=s_*f;hit++}}
+  if(hit){const l=Math.hypot(px,py)||1,m=Math.min(.05,dt*2.4);b.x=clamp(b.x+px/l*m,lim,N-lim);b.y=clamp(b.y+py/l*m,lim,N-lim)}
+  let nx=b.x+b.vx*dt;
+  if(nx<lim||nx>N-lim){b.vx=-b.vx*bounce;nx=clamp(nx,lim,N-lim)}
+  if(footMax(nx,b.y,R)>b.z+STEP){b.vx=-b.vx*.3;b.blk=true}else b.x=nx;
+  let ny=b.y+b.vy*dt;
+  if(ny<lim||ny>N-lim){b.vy=-b.vy*bounce;ny=clamp(ny,lim,N-lim)}
+  if(footMax(b.x,ny,R)>b.z+STEP){b.vy=-b.vy*.3;b.blk=true}else b.y=ny;
+  b.z+=b.vz*dt;
+  const g=hit?footMax(b.x,b.y,R*.45):footMax(b.x,b.y,R);b.gr=false;
+  if(b.z<=g){b.z=g;if(b.vz<0){b.vz=-b.vz*bounce;if(b.vz<1.2)b.vz=0}const f=Math.pow(fric,dt*60);b.vx*=f;b.vy*=f;b.gr=true}
+}
 function body(b,dt,bounce,fric){
+  if(b.butt)return buttBody(b,dt,bounce,fric);
   b.vz-=G*dt;b.blk=false;
   let nx=b.x+b.vx*dt;
   if(nx<.15||nx>N-.15){b.vx=-b.vx*bounce;nx=clamp(nx,.15,N-.15)}
