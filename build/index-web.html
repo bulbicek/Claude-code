@@ -745,7 +745,7 @@ $('#setSfx').addEventListener('change',e=>{audioInit();AU.sfx=e.target.checked;a
 $('#musBtn').setAttribute('aria-pressed',AU.mus);$('#setMus').checked=AU.mus;$('#setSfx').checked=AU.sfx;
 
 /* ---------- terrain ---------- */
-let HT=[], TZ=[], ST=[], BL=[], PR=[], TC=[], stars=[], ROADV=false, SPOTS=[];
+let HT=[], TZ=[], ST=[], BL=[], PR=[], TC=[], stars=[], ROADV=false, SPOTS=[], TOPZ=9;
 const inB=(i,j)=>i>=0&&j>=0&&i<N&&j<N;
 const th=(i,j)=>inB(i,j)?HT[j*N+i]:-99;
 const tzBase=(i,j)=>{const h=th(i,j);return h<=0?0:h*LH};
@@ -801,8 +801,9 @@ function buildTerrain(){
     for(let k=0;k<want;k++){const id=ids.splice((r()*ids.length)|0,1)[0];const nm=SPEC[(r()*SPEC.length)|0];
       for(const b of BL)if(b&&b.id===id){b.spec=nm;b.fl=3;b.stair=false;b.ant=false;b.sat=false}}}
   for(const b of BL)if(b&&!b.tower&&!b.spec)b.mos=r()<.6?((r()*6)|0):-1;
-  TZ=new Array(N*N);
+  TZ=new Array(N*N);TOPZ=0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const b=BL[j*N+i];TZ[j*N+i]=tzBase(i,j)+(b?b.fl*.3+.15:0)}
+  TOPZ=Math.max(...TZ)+.05;
   let cranes=0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
     if(BL[j*N+i])continue;
@@ -848,6 +849,11 @@ function Pw(x,y,z){const m=GLPC.matrixWorldInverse.elements,pm=GLPC.projectionMa
   const X=m[0]*x+m[4]*z+m[8]*y+m[12],Y=m[1]*x+m[5]*z+m[9]*y+m[13],Z=m[2]*x+m[6]*z+m[10]*y+m[14];
   if(Z>-.05)return [-9999,-9999,-1e9];const w=-Z,nx=(pm[0]*X+pm[8]*Z)/w,ny=(pm[5]*Y+pm[9]*Z)/w;return [(nx+1)/2*W,(1-ny)/2*H,-w]}
 function P(x,y,z){return WALK?Pw(x,y,z):P0(x,y,z)}
+// is a point in the world visible from the camera, or does a block stand in the way? (march towards the eye)
+function seen(x,y,z){let dx,dy,dz,len;
+  if(WALK&&GLPC){dx=GLPC.position.x-x;dy=GLPC.position.z-y;dz=GLPC.position.y-z;len=Math.hypot(dx,dy,dz);dx/=len;dy/=len;dz/=len}
+  else{dx=sn*zc;dy=cs*zc;dz=cam.tilt;len=40}
+  for(let t=.12;t<len;t+=.07){const px=x+dx*t,py=y+dy*t,pz=z+dz*t;if(pz>TOPZ)return 1;if(px<0||py<0||px>=N||py>=N)continue;if(TZ[(py|0)*N+(px|0)]>pz)return 0}return 1}
 const depth=(x,y)=>(x-cam.x)*sn+(y-cam.y)*cs;
 function planeAt(sx,sy,z){const rx=(sx-W/2)/SC,ry=((sy-H*.56)+z*SC*zc)/(SC*cam.tilt);return [cam.x+rx*cs+ry*sn,cam.y-rx*sn+ry*cs]}
 function camSync(){const T=cam.T;T.x=cam.x;T.y=cam.y;T.yaw=cam.yaw;T.tilt=cam.tilt;T.zoom=cam.zoom}
@@ -1376,10 +1382,12 @@ function glDraw(){
   else{if(GLS.fog)GLS.fog=null;GLR.render(GLS,GLC)}
   // 2D overlay: effects, labels and HUD bits
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.restore();
-  GLOWS=DARKK>.5||WALK?[]:GLW.lamps.map(([x,y,z])=>{const p=P(x,y,z);return [p[0],p[1],SC*.9]});
-  if(!WALK)for(const c of GLW.cars){if(!c.edge)continue;const L=c.parts.L,fx=c.x+Math.cos(c.hd)*L,fy=c.y+Math.sin(c.hd)*L;const p=P(fx,fy,groundAt(clamp(fx,0,N-.01),clamp(fy,0,N-.01))+.13);GLOWS.push([p[0],p[1],SC*.45*c.edge])}STAT.useCache=false;
+  // halos are painted over the 3D picture, so hide the ones a block stands in front of (eased, no popping)
+  if(!GLW.lv||GLW.lv.length!==GLW.lamps.length)GLW.lv=GLW.lamps.map(()=>1);
+  GLOWS=[];if(!(DARKK>.5||WALK))GLW.lamps.forEach(([x,y,z],i)=>{GLW.lv[i]+=(seen(x,y,z)-GLW.lv[i])*Math.min(1,FDT*8);if(GLW.lv[i]<.03)return;const p=P(x,y,z);GLOWS.push([p[0],p[1],SC*.9,GLW.lv[i]])});
+  if(!WALK)for(const c of GLW.cars){if(!c.edge)continue;const L=c.parts.L,fx=c.x+Math.cos(c.hd)*L,fy=c.y+Math.sin(c.hd)*L;const fz=groundAt(clamp(fx,0,N-.01),clamp(fy,0,N-.01))+.13;c.lv=(c.lv==null?1:c.lv)+(seen(fx,fy,fz)-(c.lv==null?1:c.lv))*Math.min(1,FDT*8);if(c.lv<.03)continue;const p=P(fx,fy,fz);GLOWS.push([p[0],p[1],SC*.45*c.edge,c.lv])}STAT.useCache=false;
   if(!WALK)for(const o of SCORCH)drawEnt({o,k:7});for(const o of B)drawEnt({o,k:5});for(const o of NOTES)drawEnt({o,k:6});
-  if(NIGHT>.2)for(const o of O){const p=P(o.x,o.y,o.z+.1),r=SC*.25;cx.globalAlpha=.4*NIGHT;cx.drawImage(GLOW_WARM,p[0]-r,p[1]-r,r*2,r*2);cx.globalAlpha=1}
+  if(NIGHT>.2)for(const o of O){if(!seen(o.x,o.y,o.z+.1))continue;const p=P(o.x,o.y,o.z+.1),r=SC*.25;cx.globalAlpha=.4*NIGHT;cx.drawImage(GLOW_WARM,p[0]-r,p[1]-r,r*2,r*2);cx.globalAlpha=1}
   drawFX(true);
   glLabels();
 }
@@ -2487,12 +2495,12 @@ function drawFX(gl){
         cx.fillStyle=col;cx.beginPath();cx.ellipse(p[0]+ux*sz*.15,p[1]+uy*sz*.15,sz*.42,sz*.24,Math.atan2(uy,ux),0,TAU);cx.fill()}}}
   if(NIGHT>.02){cx.fillStyle=`rgba(14,20,58,${(gl?.1:.26)*NIGHT})`;cx.fillRect(0,0,W,H);
     cx.globalCompositeOperation='lighter';
-    cx.globalAlpha=.32*NIGHT;for(const [x,y,r] of (!gl&&STAT.useCache?STAT.glows:GLOWS))cx.drawImage(GLOW_WARM,x-r,y-r,r*2,r*2);cx.globalAlpha=1;
+    for(const [x,y,r,a] of (!gl&&STAT.useCache?STAT.glows:GLOWS)){cx.globalAlpha=.32*NIGHT*(a==null?1:a);cx.drawImage(GLOW_WARM,x-r,y-r,r*2,r*2)}cx.globalAlpha=1;
     cx.globalCompositeOperation='source-over'}
   // fireflies at night, drifting pollen by day
   cx.globalCompositeOperation='lighter';
   if(!ECO())for(const m of AMB){m.p+=FDT*m.s;const x=m.x+Math.sin(m.p*.7)*.6,y=m.y+Math.cos(m.p*.5)*.6;if(x<0||y<0||x>N||y>N)continue;const z=groundAt(x,y)+m.h+Math.sin(m.p*1.3)*.15;
-    if(isBld(x,y))continue;const q=P(x,y,z);const fl=.5+.5*Math.sin(m.p*3.1);
+    if(isBld(x,y)||(GLW.on&&!seen(x,y,z)))continue;const q=P(x,y,z);const fl=.5+.5*Math.sin(m.p*3.1);
     if(NIGHT>.3){cx.globalAlpha=NIGHT*fl*.8;const r=SC*.18;cx.drawImage(GLOW_FLY,q[0]-r,q[1]-r,r*2,r*2);cx.globalAlpha=1}
     else{cx.fillStyle=`rgba(255,250,225,${.35*(1-NIGHT)*fl})`;cx.fillRect(q[0],q[1],1.3,1.3)}}
   cx.globalCompositeOperation='source-over';
