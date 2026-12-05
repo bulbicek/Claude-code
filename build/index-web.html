@@ -779,7 +779,8 @@ function buildTerrain(){
   // T06B blocks: slab houses (sections of 3.6 m modules) and point towers
   let made=0,tries=0;
   while(made<Math.round(ED.blocks*2*N*N/225)&&tries<700){tries++;
-    const tower=S.era>1&&r()<.3;
+    // point towers (vežiaky) only from päťročnica VII; before that the estate grows floor by floor
+    const tower=S.era>=7&&r()<.3;
     const dirX=r()<.5,len=tower?1:2+((r()*3)|0),i0=(r()*N)|0,j0=(r()*N)|0;
     const cells=[];let ok=true;
     for(let k=0;k<len;k++){const i=i0+(dirX?k:0),j=j0+(dirX?0:k);
@@ -787,7 +788,7 @@ function buildTerrain(){
     if(!ok)continue;
     // keep a gap from other blocks
     if(cells.some(([i,j])=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inB(i+a,j+b)&&BL[(j+b)*N+i+a])))continue;
-    const fl=tower?[12,13,13,15][(r()*(S.era>=4?4:3))|0]:S.era===1?4+((r()*3)|0):(S.era>=5&&r()<.25?12:8);
+    const fl=tower?[12,13,13,15][(r()*(S.era>=9?4:3))|0]:S.era<=6?Math.min(8,[3,4,5,6,7,8][S.era-1]+(r()<.5?1:0)):(S.era>=8&&r()<.25?12:8);
     const col=(r()*BLDC.length)|0,base=Math.max(...cells.map(([i,j])=>HT[j*N+i]));
     const unfinished=S.era===1&&r()<.5;
     const stairEvery=2,ws=r()*1e4|0,lgSide=r()<.5?1:-1;
