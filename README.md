@@ -6,7 +6,7 @@ Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkový
 - `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.0). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
 - `build/index-web.html` – hotová, samostatná webová verzia (Three.js vložená, dá sa otvoriť priamo v prehliadači).
 - `build/build.py`, `build/prefix.html`, `build/three.min.js`, `build/three-post.js` (bloom) – zostavenie webovej verzie.
-- `apk/` – Android APK 2.0 (versionCode 19) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
+- `apk/` – Android APK 2.0.1 (versionCode 20) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
 - `zalohy/` – staršie verzie a medzistavy:
   - `rit-1.9.html`, `rit-1.8.html`
   - `rit-1.7.3.html` – posledná verzia pred prestížou
@@ -19,6 +19,7 @@ Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkový
   - `rit-versus-panelaky-1.2-stabilna.html`, `rit-textury-v1.html`
 
 ## Verzie
+- **2.0.1** – obloha už nezčernie pri blesku ani pri prechádzke; žiara okien v noci o polovicu slabšia.
 - **2.0** – nová grafika: filmové farby (ACES), bloom v noci, lesklé a odrážajúce okná, svetelné kruhy pod lampami, tiene pri pätách budov, zrnitý terén a strechy, mapy dažďa na fasádach, opar v diaľke; zdieľané textúry (menej pamäte). Bloom a lesk len vo vysokej kvalite.
 - **1.9.5** – paneláky rastú postupne: I. 3–4 poschodia až VI. 8 poschodí, vežiaky až od päťročnice VII.
 - **1.9.4** – svetlá lámp, áut, bonov a svetlušiek v noci už nesvietia cez budovy.

@@ -2337,7 +2337,7 @@ const OUTSHADER={uniforms:{tDiffuse:{value:null},exposure:{value:.9}},
     vec3 aces(vec3 c){const mat3 i=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));const mat3 o=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
       c*=exposure/0.6;c=i*c;c=RRTAndODTFit(c);c=o*c;return clamp(c,0.0,1.0);}
     void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=aces(t.rgb);float l=dot(c,vec3(.2126,.7152,.0722));c*=mix(vec3(.95,.985,1.06),vec3(1.04,1.0,.94),smoothstep(.1,.75,l));c=clamp(c,0.,1.);c=mix(pow(c,vec3(0.41666))*1.055-vec3(0.055),c*12.92,vec3(lessThanEqual(c,vec3(0.0031308))));
-      float a=clamp(max(t.a,max(c.r,max(c.g,c.b))),0.0,1.0);gl_FragColor=vec4(c,a);}`};
+      gl_FragColor=vec4(c,clamp(t.a,0.0,1.0));}`};
 let POST=null;
 function glPostSetup(){
   if(POST||typeof THREE.EffectComposer==='undefined'||typeof THREE.UnrealBloomPass==='undefined')return;
@@ -2347,6 +2347,8 @@ function glPostSetup(){
     const comp=new THREE.EffectComposer(GLR,rt);comp.setPixelRatio(DPR);comp.setSize(W,H);
     const rp=new THREE.RenderPass(GLS,GLC);rp.clearColor=new THREE.Color(0,0,0);rp.clearAlpha=0;comp.addPass(rp);
     const bl=new THREE.UnrealBloomPass(new THREE.Vector2(W/2,H/2),.3,.55,.82);comp.addPass(bl);
+    // the glow may add light but must never make the sky opaque (the sky is a separate layer behind the 3D canvas)
+    {const m=bl.materialCopy;m.blending=THREE.CustomBlending;m.blendEquation=THREE.AddEquation;m.blendSrc=THREE.OneFactor;m.blendDst=THREE.OneFactor;m.blendSrcAlpha=THREE.ZeroFactor;m.blendDstAlpha=THREE.OneFactor;m.needsUpdate=true}
     const out=new THREE.ShaderPass(OUTSHADER);comp.addPass(out);
     POST={comp,rp,bl,out}}catch(e){console.warn('bez bloomu',e);POST=false}}
 let postOn=null;
@@ -2359,7 +2361,7 @@ function glRender(camera){
   if(!use){GLR.render(GLS,camera);return}
   POST.rp.camera=camera;
   // more glow at night: windows, lamps, stars, lightning
-  const fl=FLASH.length?.5:0;POST.bl.strength=.16+.7*NIGHT+fl;POST.bl.threshold=.86-.3*NIGHT;POST.bl.radius=.5+.15*NIGHT;
+  const fl=FLASH.length?.35:0;POST.bl.strength=.14+.35*NIGHT+fl;POST.bl.threshold=.86-.24*NIGHT;POST.bl.radius=.5+.15*NIGHT;
   POST.comp.render()}
 let skyT=0;
 function glDraw(){
