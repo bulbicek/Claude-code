@@ -1808,7 +1808,7 @@ function resize(){setTimeout(()=>typeof measureHud==="function"&&measureHud(),50
    WEBGL WORLD (Three.js): terrain, panel blocks, props, characters, Riť
    Game coords (x,y ground, z up) map to three coords (X=x, Y=z, Z=y).
    ========================================================= */
-const GLW={uTime:{value:0},skyRefl:{value:typeof THREE!=='undefined'?new THREE.Color(0,0,0):null},on:false,dirty:true,lamps:[],bmats:[],cars:[],laundry:[],fb:null,uT:{value:0}};
+const GLW={lift:{value:.3},uTime:{value:0},skyRefl:{value:typeof THREE!=='undefined'?new THREE.Color(0,0,0):null},on:false,dirty:true,lamps:[],bmats:[],cars:[],laundry:[],fb:null,uT:{value:0}};
 let GLPC=null,GLR=null,GLS=null,GLC=null,GSUN=null,GHEMI=null,GSTATIC=null,GDYN=null,GDYNA=null,GRIT=null,GRITC=null;
 const SKYC=document.createElement('canvas'),SKYX=SKYC.getContext('2d');
 function glInit(){
@@ -1970,9 +1970,9 @@ function noiseTex(){if(NOISET)return NOISET;const n=128,a=document.createElement
   const sm=(k)=>{const o=new Float32Array(n*n);for(let j=0;j<n;j++)for(let i=0;i<n;i++){let s_=0;for(let dj=-k;dj<=k;dj++)for(let di=-k;di<=k;di++)s_+=v[((j+dj+n)%n)*n+((i+di+n)%n)];o[j*n+i]=s_/((2*k+1)**2)}return o};
   const a1=sm(1),a2=sm(4);for(let i=0;i<n*n;i++){const g=Math.max(0,Math.min(255,128+(a1[i]-.5)*230+(a2[i]-.5)*420));im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=g;im.data[i*4+3]=255}
   x.putImageData(im,0,0);NOISET=new THREE.CanvasTexture(a);NOISET.wrapS=NOISET.wrapT=THREE.RepeatWrapping;return NOISET}
-function grainy(m,scale,amt){const t=noiseTex();m.onBeforeCompile=sh=>{sh.uniforms.tGrain={value:t};
+function grainy(m,scale,amt){const t=noiseTex();m.onBeforeCompile=sh=>{sh.uniforms.tGrain={value:t};sh.uniforms.uLift=GLW.lift;
   sh.vertexShader='varying vec3 vGw;varying vec3 vGn;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n vGw=(modelMatrix*vec4(transformed,1.0)).xyz;vGn=normalize(mat3(modelMatrix)*objectNormal);');
-  sh.fragmentShader='uniform sampler2D tGrain;varying vec3 vGw;varying vec3 vGn;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n {vec3 an=abs(vGn);vec2 q=an.y>.6?vGw.xz:(an.x>an.z?vGw.zy:vGw.xy);float g=texture2D(tGrain,q*'+scale.toFixed(3)+').r*.6+texture2D(tGrain,q*'+(scale*4.1).toFixed(3)+').r*.4;float k=1.0+('+amt.toFixed(3)+')*(g-.5)*2.0;if(an.y<.6)k*=.9+.1*sin(vGw.y*34.0+g*4.0);diffuseColor.rgb*=k;}')};
+  sh.fragmentShader='uniform sampler2D tGrain;uniform float uLift;varying vec3 vGw;varying vec3 vGn;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n {vec3 an=abs(vGn);vec2 q=an.y>.6?vGw.xz:(an.x>an.z?vGw.zy:vGw.xy);float g=texture2D(tGrain,q*'+scale.toFixed(3)+').r*.6+texture2D(tGrain,q*'+(scale*4.1).toFixed(3)+').r*.4;float k=1.0+('+amt.toFixed(3)+')*(g-.5)*2.0;if(an.y<.6)k*=.9+.1*sin(vGw.y*34.0+g*4.0);diffuseColor.rgb*=k;}').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n if(abs(vGn.y)<.6)totalEmissiveRadiance+=diffuseColor.rgb*uLift;')};
   m.customProgramCacheKey=()=>'grain'+scale+amt;return m}
 // facade shader extras, chained after any existing hook: darker foot of the wall, flickering TV light in ~1 of 12 lit windows
 function facadeLife(m){const prev=m.onBeforeCompile,pk=m.customProgramCacheKey?m.customProgramCacheKey():'';
@@ -1994,7 +1994,11 @@ function glBuildStatic(){
     const hv=th(i,j),b=BL[j*N+i],z=b?tzBase(i,j):tz(i,j),st=ST[j*N+i];
     const top=topRGB(i,j,hv).map(v=>v/255),dirt=C01(hsl(28,24,36));
     // body of the island down to the base, then a coloured top layer
-    gBox(tb,i,i+1,j,j+1,BASE,z-.07,dirt,true);
+    // cross-section of the island: topsoil, ochre clay, then grey rock (light enough to read in shade)
+    {const z1=Math.max(BASE,z-.32),z2=Math.max(BASE,z-.85);
+      gBox(tb,i,i+1,j,j+1,z1,z-.07,C01(hsl(26,40,46)),true);
+      if(z2<z1)gBox(tb,i,i+1,j,j+1,z2,z1,C01(hsl(33,44,58)),true);
+      if(BASE<z2)gBox(tb,i,i+1,j,j+1,BASE,z2,C01(hsl(30,12,56)),true)}
     gBox(tb,i,i+1,j,j+1,z-.07,z,st===1?C01(`hsl(${ED.grass[0]},${ED.grass[1]}%,${ED.grass[2]*.8}%)`):top.map(v=>v*.8),true);
     if(b)gQuad(tb,T3(i,j,z+.001),T3(i+1,j,z+.001),T3(i+1,j+1,z+.001),T3(i,j+1,z+.001),N3(0,0,1),top);
     else{const ao=(cx_,cy_)=>{let n=0;for(const [a_,b_] of [[-1,-1],[0,-1],[-1,0],[0,0]]){const ii=cx_+a_,jj=cy_+b_;if(ii<0||jj<0||ii>=N||jj>=N)continue;if(TZ[jj*N+ii]>z+.25)n+=BL[jj*N+ii]?1.25:.8}const k=Math.max(.5,1-.17*n);return top.map(v=>v*k)};
@@ -2074,7 +2078,7 @@ function glBuildStatic(){
   {const road=ROADI;
     const r=mulberry(S.seed*7+S.era*131);
     if(road>=0)while(GLW.cars.length<4+S.era/3){const dir=r()<.5?1:-1;GLW.cars.push({along:!ROADV,dir,u:r()*N,lane:road+.5+dir*.2,sc:.85+r()*.3,sp:.45+r()*.5,v:0,parts:carParts(.85+r()*.3,(r()*360)|0)})}}
-  GSTATIC.add(gMesh(tb,HIQ()?grainy(new THREE.MeshLambertMaterial({vertexColors:true}),.22,.24):undefined));GSTATIC.add(gMesh(pb));
+  GSTATIC.add(gMesh(tb,grainy(new THREE.MeshLambertMaterial({vertexColors:true}),.22,HIQ()?.24:.08)));GSTATIC.add(gMesh(pb));
   if(GLW.fb.p.length){const fm=new THREE.MeshLambertMaterial({vertexColors:true});
     fm.onBeforeCompile=sh=>{sh.uniforms.uT=GLW.uT;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=sin(uT*1.5+position.x*1.3+position.z*1.7)*.018;transformed.z+=cos(uT*1.2+position.x*1.9+position.z*.8)*.014;')};
     GSTATIC.add(gMesh(GLW.fb,fm))}
@@ -2317,6 +2321,7 @@ function glLights(){
   for(const L_ of [GSUN.color,GHEMI.color,GHEMI.groundColor])L_.convertSRGBToLinear();
   // linear light: strong sun and soft sky by day, a dim blue moon at night
   GSUN.intensity=(1-NIGHT)*(1.45-.35*DUSK)+NIGHT*.16;GHEMI.intensity=(1-NIGHT)*.5+NIGHT*.27;
+  GLW.lift.value=.32*(1-NIGHT)+.1*NIGHT;
   if(GLW.lmat)GLW.lmat.emissiveIntensity=(.05+2.6*NIGHT)*(1-DARKK);if(GLW.pmat)GLW.pmat.opacity=Math.max(0,NIGHT-.15)*1.1*(1-DARKK);
   {const hz=mixRGB(mixRGB([.78,.86,.95],[1,.72,.55],DUSK*.7),[.1,.12,.24],NIGHT);GLS.fog.color.setRGB(...hz).convertSRGBToLinear();GLW.skyRefl.value.setRGB(...mixRGB(mixRGB([.55,.68,.85],[.95,.6,.45],DUSK*.8),[.02,.03,.06],NIGHT)).convertSRGBToLinear().multiplyScalar(.35)}
   const ei=Math.min(1.3,Math.max(0,NIGHT*1.5-.08))*(1-DARKK);if(GLW.smat)GLW.smat.emissive.setRGB(.25+.55*NIGHT,.04+.06*NIGHT,.02);for(const m of GLW.bmats)m.emissiveIntensity=ei;
