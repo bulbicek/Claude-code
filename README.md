@@ -3,11 +3,12 @@
 Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkových textúr).
 
 ## Obsah
-- `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.1). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
+- `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.2). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
 - `build/index-web.html` – hotová, samostatná webová verzia (Three.js vložená, dá sa otvoriť priamo v prehliadači).
 - `build/build.py`, `build/prefix.html`, `build/three.min.js`, `build/three-post.js` (bloom) – zostavenie webovej verzie.
-- `apk/` – Android APK 2.1.2 (versionCode 23) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
+- `apk/` – Android APK 2.2 (versionCode 24) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
 - `zalohy/` – staršie verzie a medzistavy:
+  - `rit-2.1.2.html` – posledná verzia pred novým balansom
   - `rit-1.9.html`, `rit-1.8.html`
   - `rit-1.7.3.html` – posledná verzia pred prestížou
   - `rit-1.7.html` – režim „iba hra“, realistické oblaky
@@ -19,6 +20,7 @@ Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkový
   - `rit-versus-panelaky-1.2-stabilna.html`, `rit-textury-v1.html`
 
 ## Verzie
+- **2.2** – nový balans od päťročnice VI (plán ×8,2, zdravie nepriateľov ×3, útok ×2,72, skúsenosti ×2,55), silnejšie náradie a bunda, skok hodnoty bonu každých 5 úrovní, viac vyznamenaní, oprava prenosu príjmu cez rekonštrukciu. Obyvatelia sa levelom nezväčšujú. Zaoblené postavy a autá, okrúhle mince, tiene oblakov, opravená čierna tráva. Kresliacich volaní 405 → 101. `testy/balans.js` je simulátor ekonomiky.
 - **2.1.2** – prierez ostrova už nie je čierny: vrstvy pôdy, ílu a kameňa, jemne presvetlené aj v tieni.
 - **2.1.1** – tráva o 30 % menšia, obyvatelia a hrdina o 24 % menší, autá jazdia len po ceste (zaparkované stoja len na asfalte a chodníkoch).
 - **2.1** – tiene prispôsobené výrezu kamery (ostrejšie), efekt miniatúry (tilt-shift), vlniaca sa tráva, tmavšie päty fasád, blikajúce televízory v oknách, vrstvy zeme na okrajoch ostrova. Len vo vysokej kvalite.
