@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Kreslím roztomilo</title>
+<meta name="claude:search" content="Interaktívna detská knižka v slovenčine, ktorá krok za krokom učí kresliť roztomilé kawaii postavičky. Dieťa si vyberie nálepku, obkresľuje prstom alebo perom, vyfarbí obrázok a uloží ho do albumu. Farebné pásy, nálepky s bielym okrajom. How to draw cute things, drawing lessons for kids.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Knižka, ktorá ťa krok za krokom naučí kresliť roztomilé veci.">
+<meta name="theme-color" content="#ff9ec7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="domov">
+  <header class="pas titul">
+    <div>
+      <h1>Kreslím roztomilo</h1>
+      <p>Vyber si nálepku a nakresli ju krok za krokom. Každá, ktorú dokončíš, sa v knižke vyfarbí.</p>
+      <div class="rad">
+        <a class="tl hlavne" id="pokracuj" href="#mracik">Začni kresliť</a>
+        <a class="tl" href="#album">Môj album</a>
+      </div>
+      <p id="stav" class="male"></p>
+    </div>
+    <div id="partia" aria-hidden="true"></div>
+  </header>
+  <div id="kapitoly"></div>
+  <section class="pas napady">
+    <div>
+      <h2>Vymysli si vlastnú</h2>
+      <p>Roztomilé môže byť čokoľvek. Zamiešaj nápad a nakresli ho po svojom.</p>
+      <p id="napad" aria-live="polite"></p>
+      <div class="rad">
+        <button class="tl" id="miesaj">Zamiešaj</button>
+        <a class="tl hlavne" href="#volne">Kresliť tento nápad</a>
+      </div>
+    </div>
+    <div id="napadTvar" aria-hidden="true"></div>
+  </section>
+</main>
+
+<main id="album" hidden>
+  <header class="pas titul nizky">
+    <div>
+      <a class="tl" href="#domov">Späť do knižky</a>
+      <h1>Môj album</h1>
+      <p id="albumPopis"></p>
+    </div>
+  </header>
+  <div class="pas" id="obrazky"></div>
+</main>
+
+<main id="lekcia" hidden>
+  <div class="lista">
+    <a class="ik" href="#domov" aria-label="Späť do knižky"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 id="nazov"></h1>
+    <div id="urovne" role="group" aria-label="Ako chceš kresliť"></div>
+  </div>
+
+  <div class="stol">
+    <div class="vedla">
+      <div class="bublina">
+        <div id="vzor"></div>
+        <div class="text">
+          <p id="pokyn" aria-live="polite"></p>
+          <div class="rad">
+            <button class="mini" id="ukaz">Ukáž mi</button>
+            <button class="mini" id="citaj" hidden>Prečítaj</button>
+          </div>
+        </div>
+      </div>
+      <div id="bodky" aria-hidden="true"></div>
+    </div>
+
+    <div class="papierObal">
+      <div id="papier">
+        <canvas id="platno" width="1000" height="1000" aria-label="Papier na kreslenie"></canvas>
+        <svg id="vodidlo" viewBox="0 0 400 400" aria-hidden="true"></svg>
+      </div>
+    </div>
+
+    <div class="spodok">
+      <div id="nastroje">
+        <div class="rad" id="nas" role="group" aria-label="Nástroje"></div>
+        <div id="farby" role="group" aria-label="Farby"></div>
+      </div>
+      <div class="kroky">
+        <button class="tl" id="spat">Späť</button>
+        <button class="tl hlavne" id="dalej">Ďalej</button>
+      </div>
+      <p id="hlaska" role="status"></p>
+    </div>
+  </div>
+</main>
+
+<dialog id="oslava">
+  <div id="konfety" aria-hidden="true"></div>
+  <h2 id="osTitul"></h2>
+  <img id="osObr" alt="Tvoj obrázok">
+  <p id="osText"></p>
+  <div class="rad">
+    <button class="tl hlavne" id="osDalej"></button>
+    <button class="tl" id="osZnova"></button>
+    <button class="tl" id="osDomov">Do knižky</button>
+  </div>
+</dialog>
+
+<dialog id="detail">
+  <img id="deObr" alt="Obrázok z albumu">
+  <p id="deText"></p>
+  <div class="rad">
+    <button class="tl hlavne" id="deUloz">Stiahnuť</button>
+    <button class="tl" id="deZmaz">Vymazať</button>
+    <button class="tl" id="deZavri">Zavrieť</button>
+  </div>
+</dialog>
+
+<script src="lekcie.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

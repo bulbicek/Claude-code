@@ -7,6 +7,7 @@ on:
       - ccr-d9e4f373-nz8m4z   # vývojová vetva hry
     paths:
       - 'mestopolis/**'
+      - 'kresli/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -34,6 +35,9 @@ jobs:
           sed -i "s/<meta name=\"app-version\" content=\"[^\"]*\">/<meta name=\"app-version\" content=\"${GITHUB_SHA::8}\">/" _site/index.html
           grep -n "const VERSION" _site/sw.js
           grep -n "app-version" _site/index.html
+          # druhá appka: /kresli/
+          cp -r kresli _site/kresli
+          sed -i "s/const VERSION = '[^']*';/const VERSION = 'kresli-${GITHUB_SHA::8}';/" _site/kresli/sw.js
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5
