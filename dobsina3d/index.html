@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Dobšiná v 3D</title>
+<meta name="claude:search" content="Prechádzka po 3D modeli mesta Dobšiná na Slovensku z pohľadu chodca. Skutočné pôdorysy budov, ulice, potoky, železnica a terén z otvorených máp. Dá sa chodiť, lietať, otvoriť mapu a presunúť sa na známe miesta. Walkable 3D town map, street view style.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap">
+<style>
+:root{--modra:#17468f;--biela:#faf7ee;--ink:#1d2a3a;--cervena:#c4232b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fa9b5;color:var(--ink);font:16px/1.5 Overpass,Arial,sans-serif}
+#svet{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;user-select:none;-webkit-user-select:none}
+button{font:700 16px/1 Overpass,Arial,sans-serif;min-height:44px;padding:4px 18px 0;border:0;border-radius:6px;background:var(--biela);color:var(--ink);cursor:pointer}
+button:hover{background:#fff}button:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}button[aria-pressed=true]{background:var(--cervena);color:#fff}
+#uvod{position:fixed;left:0;top:0;bottom:0;width:min(430px,100%);background:var(--modra);color:#fff;padding:clamp(22px,5vh,48px) 34px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+#uvod h1{font-size:52px;line-height:1.05;font-weight:800;margin:0}#uvod p{margin:0}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px}dt{font-weight:700}dd{margin:0}
+#vstup{font-size:19px;min-height:54px;align-self:flex-start;padding-inline:26px}
+#pas{height:8px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:8px}#pln{height:100%;width:0;border-radius:4px;background:#fff}
+details,details a{color:#fff}details{font-size:14px;margin-top:auto}summary{cursor:pointer;font-weight:700;min-height:32px}details p+p{margin-top:8px!important}
+.hud{display:none}.hra .hud{display:block}
+#znak{position:fixed;left:16px;top:16px;pointer-events:none}#tabula{display:block;width:min(270px,52vw);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+#kde{display:inline-block;margin-top:6px;padding:4px 10px 1px;background:var(--biela);border-radius:4px;font-size:14px;max-width:52vw}
+#mini{position:fixed;right:16px;top:16px;width:176px;height:176px;border-radius:50%;border:4px solid var(--biela);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.hra #lista{position:fixed;right:16px;bottom:16px;display:flex;gap:8px}
+#miesta{position:fixed;right:16px;bottom:70px;background:var(--biela);border-radius:8px;padding:8px;max-height:calc(100vh - 100px);overflow:auto}
+#zoznam{display:grid}#zoznam button{text-align:left;font-weight:400;background:none}#zoznam button:hover{background:var(--modra);color:#fff}
+#mapa{position:fixed;inset:3vmin;background:var(--biela);border-radius:10px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.45)}#mapaC{width:100%;height:100%;display:block;cursor:crosshair}
+#zavri{position:absolute;right:12px;top:12px;background:var(--modra);color:#fff}#mapa p{position:absolute;left:12px;bottom:12px;margin:0;background:var(--biela);padding:6px 12px 3px;border-radius:6px;font-size:14px}
+#paka{position:fixed;width:120px;height:120px;margin:-60px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(23,70,143,.25);pointer-events:none}#gula{position:absolute;left:32px;top:32px;width:50px;height:50px;border-radius:50%;background:var(--biela)}
+.hra #osm{position:fixed;left:16px;bottom:8px;font-size:13px;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;pointer-events:none}
+.prst{display:none}
+@media(pointer:coarse){.mys{display:none}.prst{display:grid}}
+@media(max-width:700px){#mini{width:116px;height:116px}#uvod{top:auto;max-height:78%;padding:22px 20px}#uvod h1{font-size:42px}.hra #lista{left:16px;justify-content:flex-end}.hra #osm{bottom:64px}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="svet" tabindex="0" aria-label="3D model Dobšinej"></canvas>
+<main id="uvod">
+  <h1>Dobšiná</h1>
+  <p>Prejdite sa mestom. Domy stoja na svojich skutočných pôdorysoch, ulice a potoky vedú tak ako na mape a kopce majú skutočnú výšku.</p>
+  <div id="nacitanie"><div id="stav" role="status">Pripravujem</div><div id="pas"><div id="pln"></div></div></div>
+  <button id="vstup" hidden>Vstúpiť na námestie</button>
+  <dl class="mys"><dt>W A S D</dt><dd>chôdza</dd><dt>Myš</dt><dd>kliknite do obrazu a rozhliadajte sa</dd><dt>Shift</dt><dd>beh</dd><dt>Medzerník</dt><dd>skok, pri lete stúpanie</dd><dt>F</dt><dd>lietať alebo pristáť (Q klesanie)</dd><dt>M, L</dt><dd>mapa, zoznam miest</dd></dl>
+  <dl class="prst"><dt>Ľavá časť</dt><dd>ťahaním kráčate</dd><dt>Pravá časť</dt><dd>ťahaním sa rozhliadate</dd></dl>
+  <details><summary>Čo je presné a čo odhad</summary>
+    <p>Skutočné: pôdorysy a poloha budov, ulice, názvy, súpisné čísla, potoky, nádrže, železnica, elektrické vedenia, lesy a lúky, terén (podklad s krokom približne 25 m).</p>
+    <p>Odhad: výšky budov, tvary striech, farby fasád, okná, dvere, lampy, hroby a jednotlivé stromy. Radnica a kostoly sú zjednodušené.</p>
+    <p>Dáta: © prispievatelia <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), <a href="https://overturemaps.org">Overture Maps</a>, Microsoft ML Buildings, OpenAddresses, EU-DEM (Copernicus) cez Terrain Tiles.</p>
+  </details>
+</main>
+<div id="znak" class="hud"><canvas id="tabula" role="img"></canvas><span id="kde"></span></div>
+<canvas id="mini" class="hud" title="Otvoriť mapu"></canvas>
+<div id="osm" class="hud">© prispievatelia OpenStreetMap, Overture Maps</div>
+<div id="lista" class="hud"><button id="bMiesta">Miesta</button><button id="bMapa">Mapa</button><button id="bLet" aria-pressed="false">Lietať</button></div>
+<div id="miesta" hidden><div id="zoznam"></div></div>
+<div id="mapa" hidden><canvas id="mapaC"></canvas><p>Kliknite na miesto, kam sa chcete presunúť</p><button id="zavri">Zavrieť</button></div>
+<div id="paka" hidden><div id="gula"></div></div>
+<script type="module" src="js/hlavny.js"></script>
+</body>
+</html>
