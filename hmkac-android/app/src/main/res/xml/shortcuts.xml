@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="record" android:icon="@drawable/ic_record" android:shortcutShortLabel="@string/record">
+        <intent android:action="sk.hmkac.app.RECORD" android:targetPackage="sk.hmkac.app" android:targetClass="sk.hmkac.app.MainActivity" />
+    </shortcut>
+</shortcuts>

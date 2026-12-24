@@ -1,0 +1,4 @@
+<!-- Do cloudu idú len prepisy; nahrávky by prekročili limit 25 MB. Na nový telefón sa prenesie všetko. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="file" path="ideas/" /></cloud-backup>
+</data-extraction-rules>

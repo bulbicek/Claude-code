@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hmkáč</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header><h1>Hmkáč</h1><button id="shareAll" class="text" hidden>Zdieľať všetky MIDI</button></header>
+  <ul id="list"></ul>
+  <div id="empty" hidden>
+    <svg viewBox="0 0 320 120" aria-hidden="true"><g fill="var(--note)"><rect x="8" y="76" width="50" height="18" rx="5"/><rect x="64" y="56" width="34" height="18" rx="5"/><rect x="104" y="36" width="70" height="18" rx="5"/><rect x="180" y="56" width="34" height="18" rx="5"/><rect x="220" y="16" width="92" height="18" rx="5"/></g></svg>
+    <h2>Zatiaľ tu nie je žiadny nápad</h2>
+    <p>Ťukni na červené tlačidlo a hmkaj, spievaj alebo pískaj. Z nahrávky ti spravím tóny a MIDI súbor.</p>
+  </div>
+  <div class="dock"><button id="rec" aria-label="Nahrať nápad"><i></i></button><span>Nahrať nápad</span></div>
+</main>
+
+<main id="live" hidden>
+  <div id="clock" role="timer">0:00</div>
+  <div id="now" aria-hidden="true"></div>
+  <canvas id="trail" aria-hidden="true"></canvas>
+  <p id="liveHint"></p>
+  <button id="stop" aria-label="Zastaviť a prepísať"><i></i></button>
+</main>
+
+<main id="detail" hidden>
+  <header><button id="back" class="icon" aria-label="Späť na zoznam"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input id="title" aria-label="Názov nápadu" maxlength="80" autocomplete="off"><button id="del" class="icon" aria-label="Zmazať nápad"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></header>
+  <div id="roll" tabindex="0" aria-label="Zápis tónov"><div id="space"></div><canvas></canvas></div>
+  <div id="edit">
+    <span id="sel"></span>
+    <button data-e="up" aria-label="O poltón vyššie">♯ hore</button><button data-e="down" aria-label="O poltón nižšie">♭ dole</button><button data-e="split">Rozdeliť</button><button data-e="join">Spojiť s ďalším</button><button data-e="del">Vymazať</button>
+    <button data-e="undo">Späť</button>
+  </div>
+  <div class="play"><button id="playNotes">Prehrať tóny</button><button id="playRec">Prehrať nahrávku</button></div>
+  <section class="set">
+    <div><label for="bpm">Tempo</label><span class="step"><button data-bpm="-1" aria-label="Pomalšie">−</button><input id="bpm" type="number" inputmode="numeric" min="40" max="240"><button data-bpm="1" aria-label="Rýchlejšie">+</button></span></div>
+    <div><label for="grid">Zarovnať rytmus</label><select id="grid"><option value="0">Nie, podľa nahrávky</option><option value="1">Na štvrťové</option><option value="2">Na osminové</option><option value="4">Na šestnástinové</option></select></div>
+    <div><label for="key">Tónina</label><select id="key"></select></div>
+    <div><label for="snap">Falošné tóny posunúť do tóniny</label><input id="snap" type="checkbox"></div>
+    <div><span>Oktáva</span><span class="step"><button data-oct="-1" aria-label="O oktávu nižšie">−</button><output id="oct"></output><button data-oct="1" aria-label="O oktávu vyššie">+</button></span></div>
+    <div><label for="names">Názvy tónov</label><select id="names"><option value="h">C D E F G A H</option><option value="b">C D E F G A B</option></select></div>
+  </section>
+  <section class="tones"><p id="tones"></p><div><button id="copy" class="text">Kopírovať tóny</button><button id="redo" class="text">Prepísať znova</button></div></section>
+  <div class="out"><button id="shareMid" class="main">Zdieľať MIDI</button><button id="saveMid">Uložiť MIDI</button><button id="shareWav">Zdieľať nahrávku</button></div>
+</main>
+
+<dialog id="ask"><p></p><form method="dialog"><button value="">Nechať</button><button value="ok" class="danger">Zmazať</button></form></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
