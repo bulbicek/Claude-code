@@ -15,7 +15,7 @@ if (!E.BETS.includes(st.bet)) st.bet = 100;
 if (!Number.isSafeInteger(st.credit) || st.credit < 0) st.credit = START_CREDIT;
 if (!T[st.lang]) st.lang = 'en';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* nič */ } };
-let shownCredit = st.credit, busy = false, auto = false, force = false, inBonus = false, skip = null, tab = 0, scene, factI = 0, idle = 0, lastSpoken = 0;
+let shownCredit = st.credit, busy = false, auto = false, force = false, inBonus = false, skip = null, tab = 0, scene, factI = 0, idle = 0;
 const t = () => T[st.lang];
 
 const money = c => { const n = (c / 100).toLocaleString(st.lang === 'sk' ? 'sk-SK' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return st.lang === 'sk' ? `${n} €` : `€ ${n}`; };
@@ -45,7 +45,11 @@ function drawJackpots() {
 }
 
 // ---- texty a rozhranie ----
-function say(text, sec = 4.2) { const c = $('caption'); c.lastElementChild.textContent = text; c.classList.add('on'); scene.a.talk = Math.min(sec - .6, 1 + text.length * .042); clearTimeout(say.h); say.h = setTimeout(() => c.classList.remove('on'), sec * 1000); lastSpoken = performance.now(); idle = 0; }
+function say(text, sec = 4.2, optional = false) {
+  const c = $('caption'), s = c.lastElementChild; s.textContent = text; idle = 0;
+  if (optional && c.classList.contains('flat') && s.scrollWidth > s.clientWidth) { c.classList.remove('on'); return; } // dlhá zaujímavosť sa do pruhu nezmestí
+  c.classList.add('on'); scene.a.talk = Math.min(sec - .6, 1 + text.length * .042); clearTimeout(say.h); say.h = setTimeout(() => c.classList.remove('on'), sec * 1000); 
+}
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function message(win) { $('m1').textContent = win === undefined ? t().hint : `${t().win}: ${money(win)}`; $('msg').classList.toggle('win', win !== undefined); }
 function creditText() { $('m2').textContent = `${t().credits}: ${money(shownCredit)}`; }
@@ -59,7 +63,10 @@ function texts() {
 function layout() {
   const W = innerWidth, H = innerHeight; root.style.setProperty('--k', Math.min(W / 1672, H / 941) + 'px');
   const L = scene.layout(W, H, $('bar').offsetHeight), S = L.S, px = (e, o) => Object.entries(o).forEach(([k, v]) => { e.style[k] = v + 'px'; }); scene.dpr = Math.min(devicePixelRatio || 1, 2);
-  root.style.setProperty('--s', S + 'px'); px($('logo'), { left: L.logo[0], top: L.logo[1], width: L.logo[2] }); px($('caption'), { left: L.capt[0], bottom: H - L.capt[1] - L.capt[3], minHeight: L.capt[3] }); $('caption').style.maxWidth = L.capt[2] + 'px';
+  root.style.setProperty('--s', S + 'px'); px($('logo'), { left: L.logo[0], top: L.logo[1], width: L.logo[2] }); // Na šírku idú hlášky do spodného pruhu namiesto textu o deme, aby nikdy neprekryli valce.
+  const cap = $('caption'); cap.classList.toggle('flat', !L.port);
+  if (L.port) { px(cap, { left: L.capt[0], bottom: H - L.capt[1] - L.capt[3], minHeight: L.capt[3], maxWidth: L.capt[2] }); cap.style.width = cap.style.height = ''; }
+  else { const q = $('demo').getBoundingClientRect(); px(cap, { left: q.left, bottom: 0, width: q.width, maxWidth: q.width, height: $('strip').offsetHeight, minHeight: 0 }); }
   const [x, y] = scene.cell(2, 1); px($('pop'), { left: x, top: y }); $('pop').style.fontSize = (L.port ? 120 : 112) * S + 'px';
   const pw = L.cw * 4.9, ph = L.ch * 3.02; px($('picks'), { left: x - pw / 2, top: y - ph / 2, width: pw, height: ph }); $('picks').style.setProperty('--d', Math.min(pw / 4, ph / 3) * .97 + 'px'); const lit = [...document.querySelectorAll('.jp')].map(j => [j.className, j.querySelectorAll('.on').length]);
   drawJackpots(); document.querySelectorAll('.jp').forEach((j, i) => { if (lit[i]) { j.className = lit[i][0]; lamps(i, lit[i][1]); } });
@@ -156,7 +163,7 @@ async function boot() {
   try { scene = new Scene($('stage')); } catch (e) { if (e.message !== 'webgl2') console.error(e); $('loading').textContent = t().nogl; return; }
   await scene.load(p => { $('loading').querySelector('i').style.width = p * 100 + '%'; }); await Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 20px Fira`, 'Aačž'))).catch(() => {});
   setSound(st.sound); message(); texts(); layout(); bind(); scene.setGrid([0, 0, 0, 0, 0].map((_, r) => { for (;;) { const s = E.randInt(E.STRIPS[r].length); if (r % 2 || [0, 1, 2].some(y => E.STRIPS[r][(s + y) % E.STRIPS[r].length] === E.RADAR) === (r < 4)) return s; } }));
-  scene.run(dt => { idle += dt; if (idle > 14 && !busy && !inBonus && !$('panel').open) say(t().facts[factI++ % t().facts.length], 7); });
+  scene.run(dt => { idle += dt; if (idle > 14 && !busy && !inBonus && !$('panel').open) say(t().facts[factI++ % t().facts.length], 7, true); });
   $('loading').classList.add('done'); setTimeout(() => { $('loading').remove(); say(t().hello[0], 5.5); }, 500);
 }
 if (new URLSearchParams(location.search).has('test')) globalThis.__game = { st, E, get scene() { return scene; }, play, force: () => { force = true; }, get busy() { return busy; }, get inBonus() { return inBonus; } };
