@@ -1,0 +1,183 @@
+// Kreslená scéna: štúdio, valce, moderátorka a počasie.
+import { GL, FX, fxAtlas } from './gl.js';
+import { STRIPS, LINES, RADAR, ROWS, REELS } from './engine.js';
+import { sfx } from './audio.js';
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t), rnd = (a, b) => a + Math.random() * (b - a);
+const GOLD = [1, .78, .28];
+const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+
+export class Scene {
+  constructor(canvas) {
+    this.gl = new GL(canvas); this.t = 0; this.parts = []; this.fx = []; this.flash = 0; this.dim = 0; this.hide = 0; this.radarBig = 0;
+    this.win = null; this.shown = null; this.hot = -1; this.shake = 0;
+    this.reels = STRIPS.map((s, r) => ({ r, off: 3, map: new Map(), base: Math.floor(Math.random() * s.length), v: 0, mode: 'idle', land: [0, 0, 0] }));
+    this.a = { breath: 0, sway: 0, arm: 0, head: 0, blink: 0, mouth: 0, light: 0, talk: 0, lift: 0, nextBlink: 2 };
+    this.wind = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: rnd(.4, 1) }));
+  }
+  async load(progress) {
+    const names = ['studio-land', 'studio-port', 'symbols', 'symbols-blur', 'symbols-glow', 'anchor']; let n = 0;
+    const im = await Promise.all(names.map(k => load(`assets/${k}.webp`).then(i => (progress(++n / names.length), i))));
+    const T = im.map(i => this.gl.texture(i)); [this.land, this.port, this.sym, this.blur, this.glow, this.anc] = T; this.tfx = this.gl.texture(fxAtlas());
+  }
+  // ---- rozloženie ----
+  layout(W, H, barH) {
+    const L = this.L = { W, H, port: W < H }, A = H - barH; L.A = A;
+    if (!L.port) {
+      const S = L.S = Math.min(W / 1672, A / 807), ex = W - 1672 * S, ey = A - 807 * S;
+      L.cw = 243 * S; L.ch = 195 * S + Math.min(ey * .2, 40 * S); L.sz = Math.min(L.ch * 1.24, 242 * S);
+      L.rx = 155 * S + ex * .42; L.floor = A - 55 * S; L.top = 150 * S;
+      L.ry = (L.top + L.floor) / 2 + 20 * S - L.ch; const k = 1 + Math.min(.12, ey / (807 * S));
+      const aw = 482 * S * k, ah = 657 * S * k; L.anc = [W - aw + 7 * S, A - ah + 6 * S, aw, ah];
+      L.capt = [L.rx - 100 * S, L.floor + 6 * S, 1190 * S, 44 * S]; L.logo = [W - 312 * S, 2 * S, 300 * S]; L.jack = [L.rx - 101 * S, 18 * S, S];
+      if (ey > 60 * S) L.logo[1] = Math.max(2 * S, L.anc[1] - 172 * S);
+    } else {
+      const S = L.S = Math.min(W / 1080, A / 1390), m = (W - 1080 * S) / 2;
+      L.cw = 212 * S; L.ch = 186 * S + clamp((A - 1500 * S) * .12, 0, 22 * S); L.sz = Math.min(L.ch * 1.26, 224 * S); L.rx = m + 116 * S;
+      L.floor = A - 92 * S; L.ry = L.floor - L.ch * 2.5 - 8 * S; L.top = L.ry - L.ch * .62;
+      const z0 = 292 * S, z = L.top - z0, k = z / (657 * .60), aw = Math.min(482 * k, W * .86), ah = aw / 482 * 657;
+      L.anc = [W - aw + 6 * S - m * .4, L.top - ah * .60, aw, ah]; L.capt = [m + 16 * S, L.floor + 14 * S, 1048 * S, 64 * S];
+      const lw = Math.min(z * .92, 430 * S); L.logo = [m + 14 * S, z0 + Math.max(0, z * .05), lw]; L.jack = [m + 14 * S, 14 * S, S];
+    }
+    const T = L.port ? this.port : this.land, fy = .8, k = Math.max(W / T.w, L.floor / (T.h * fy), (A - L.floor) / (T.h * (1 - fy)));
+    L.bg = [L.port ? (W - T.w * k) / 2 : W - T.w * k, L.floor - T.h * fy * k, k]; return L;
+  }
+  cell(r, y) { const L = this.L; return [L.rx + r * L.cw, L.ry + y * L.ch]; }
+  // ---- valce ----
+  at(R, j) { if (!R.map.has(j)) { const s = STRIPS[R.r]; R.map.set(j, s[(((R.base - j) % s.length) + s.length) % s.length]); } return R.map.get(j); }
+  setGrid(stops) { this.reels.forEach((R, r) => { R.map.clear(); R.off = 3; R.base = stops[r] + 3; R.mode = 'idle'; }); }
+  spin(stops, times, onStop) {
+    this.win = null; this.shown = null; const t0 = this.t;
+    return new Promise(done => {
+      let left = REELS; this.plan = { fast: () => this.reels.forEach(R => { if (R.mode === 'run') R.at = Math.min(R.at, this.t + .03 * R.r); }) };
+      this.reels.forEach((R, r) => Object.assign(R, { mode: 'run', start: t0 + r * .045, at: t0 + times[r], stop: stops[r], done: () => { onStop(r); if (!--left) { this.plan = null; done(); } } }));
+    });
+  }
+  updateReels(dt) {
+    const V = 21;
+    for (const R of this.reels) {
+      if (R.mode === 'run') {
+        const s = this.t - R.start; if (s < 0) continue;
+        R.v = s < .12 ? -2.2 * Math.sin(s / .12 * Math.PI) : Math.min(V, (s - .12) * 130); R.off += R.v * dt;
+        if (this.t >= R.at && R.v >= V) {
+          const O = Math.ceil(R.off) + 3; for (const k of [...R.map.keys()]) if (k > O - 3 - 1) R.map.delete(k);
+          const s = STRIPS[R.r]; for (let y = -3; y < 4; y++) if (O - y > R.off + 1) R.map.set(O - y, s[(R.stop + y + s.length * 2) % s.length]);
+          Object.assign(R, { mode: 'land', from: R.off, to: O, lt: 0, T: (O - R.off) * 3.9 / V, hit: false });
+        }
+      } else if (R.mode === 'land') {
+        R.lt += dt; const x = clamp(R.lt / R.T), q = x - 1, p = 1 + 1.9 * q * q * q + .9 * q * q, was = R.off; R.off = mix(R.from, R.to, p); R.v = dt ? (R.off - was) / dt : 0;
+        if (!R.hit && p >= .97) { R.hit = true; R.land = [this.t, this.t, this.t]; R.done(); }
+        if (x >= 1) { R.mode = 'idle'; R.off = R.to; R.v = 0; for (const k of [...R.map.keys()]) if (k < R.to - 5) R.map.delete(k); }
+      }
+    }
+  }
+  spr(tex, i, x, y, w, h, a, rot, add, r, g, b) { const s = tex.w / 5; this.gl.quad(tex, i % 5 * s + .5, Math.floor(i / 5) * s + .5, s - 1, s - 1, x, y, w, h, a, rot, add, r, g, b); }
+  e(n, x, y, w, h, a, rot = 0, add = 1, c = [1, 1, 1]) { const q = FX[n]; this.gl.quad(this.tfx, q[0] + 1, q[1] + 1, q[2] - 2, q[3] - 2, x, y, w, h, a, rot, add, ...c); }
+  drawReels() {
+    const L = this.L, S = L.S, act = this.shown ? this.shown.cells : null, vis = 1 - this.hide; if (vis <= 0) return;
+    const lo = L.ry - L.ch * (L.port ? .62 : .66), hi = L.ry + L.ch * 2.72;
+    if (this.hot >= 0) { const x = this.cell(this.hot, 1); const p = .5 + .5 * Math.sin(this.t * 14); this.e('dot', x[0], x[1], L.cw * 2, L.ch * 5, .35 + .2 * p, 0, 1, GOLD); for (const d of [-.5, .5]) this.e('line', x[0] + d * L.cw, x[1], 9 * S, L.ch * 3.1, .9, 0, 1, GOLD); }
+    const list = [];
+    for (const R of this.reels) {
+      const n = Math.floor(R.off), sp = clamp((Math.abs(R.v) - 7) / 9);
+      for (let j = n - 3; j <= n + 2; j++) {
+        const row = R.off - j, y = L.ry + row * L.ch, x = L.rx + R.r * L.cw, m = L.ch * .36, a = clamp((y - lo) / m) * clamp((hi - y) / m); if (a <= 0) continue;
+        const s = this.at(R, j), on = act && R.mode === 'idle' && act.has(R.r * 3 + Math.round(row)); list.push({ s, x, y, a: a * vis, sp, on, row: Math.round(row), R });
+      }
+    }
+    for (const c of list) { // tieň + žiara
+      const z = L.sz * (c.s === RADAR ? .86 : 1); this.spr(this.glow, c.s, c.x + 5 * S, c.y + 13 * S, z, z, .55 * c.a * (1 - c.sp * .6), 0, 0, 0, .02, .1);
+      if (c.on) { const p = .75 + .25 * Math.sin(this.t * 6); this.e('rays', c.x, c.y, z * 1.9, z * 1.9, .55 * p, this.t * .35, 1, GOLD); this.e('dot', c.x, c.y, z * 1.7, z * 1.7, .5 * p, 0, 1, GOLD); }
+    }
+    if (this.shown) this.drawLines();
+    for (const c of list) {
+      let z = L.sz * (c.s === RADAR ? .86 : 1), y = c.y; const d = act && !c.on ? .5 : 0, k = 1 - d * this.dim, since = this.t - c.R.land[0];
+      if (c.R.mode !== 'run' && since < .3 && c.sp < .1) { const q = Math.sin(since / .3 * Math.PI) * .06; z *= 1 + q; }
+      if (c.on) z *= 1.05 + .045 * Math.sin(this.t * 6);
+      if (c.sp < 1) this.symbol(c, z, k, c.a * (1 - c.sp)); if (c.sp > 0) this.spr(this.blur, c.s, c.x, y, z, z * 1.12, c.a * c.sp * .95, 0, 0, 1, 1, 1);
+    }
+  }
+  symbol(c, z, k, a) {
+    const { s, x, y } = c, t = this.t, i = x * .01;
+    const base = (rot = 0, al = a) => this.spr(this.sym, s, x, y, z, z, al, rot, 0, k, k, k);
+    if (s === 0) { base(c.on ? t * .7 : Math.sin(t * .8 + i) * .05); return; }
+    if (s === 7) { this.spr(this.sym, s, x + Math.sin(t * .9 + i + y) * z * .035, y, z, z, a, 0, 0, k, k, k); return; }
+    base();
+    if (s === RADAR) { const q = z * .706; this.e('sweep', x, y, q, q, .85 * a * k, t * 2.6 + c.R.r, 1, [.25, 1, .3]); if (this.t - c.R.land[0] < .9 && c.R.mode !== 'run' && c.row >= 0 && c.row < 3) { const f = (this.t - c.R.land[0]) / .9; this.e('ring', x, y, z * (.8 + f * 1.3), z * (.8 + f * 1.3), (1 - f) * a, 0, 1, GOLD); this.e('spark', x + z * .3, y - z * .33, z * .7 * (1 - f), z * .7 * (1 - f), 1 - f, f); } }
+    if (c.on && s === 1) { const f = Math.sin(t * 9) > .55 ? 1 : 0; if (f && !calm) { this.e('dot', x, y + z * .12, z * 1.1, z * 1.1, .55, 0, 1, [.75, .85, 1]); this.spr(this.sym, s, x, y, z, z, .45, 0, 1, 1, 1, 1); } }
+    if (c.on && (s === 4 || s === 5)) for (let n = 0; n < 7; n++) { const f = (t * (s === 4 ? 1.5 : .6) + n * .37) % 1, px = x + (((n * 53) % 100) / 100 - .5) * z * .6; if (s === 4) this.e('drop', px, y + z * (.08 + f * .5), z * .035, z * .14, (1 - f) * .9, 0, .6, [.5, .85, 1]); else this.e('flake', px + Math.sin(t * 3 + n) * z * .03, y + z * (.08 + f * .5), z * .1, z * .1, (1 - f), t + n, .3); }
+  }
+  drawLines() {
+    const L = this.L, S = L.S;
+    for (const w of this.shown.wins) {
+      const p = LINES[w.line].map((row, r) => this.cell(r, row)), all = [[p[0][0] - L.cw * .52, p[0][1]], ...p, [p[4][0] + L.cw * .5, p[4][1]]], g = clamp((this.t - this.shown.t0) * 3.2) * (all.length - 1);
+      for (let i = 0; i < all.length - 1; i++) {
+        const f = clamp(g - i); if (!f) break; const [x0, y0] = all[i], x1 = mix(x0, all[i + 1][0], f), y1 = mix(y0, all[i + 1][1], f), d = Math.hypot(x1 - x0, y1 - y0), an = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2;
+        this.e('line', (x0 + x1) / 2, (y0 + y1) / 2, 30 * S, d + 6 * S, .5, an, 1, [1, .6, .1]); this.e('line', (x0 + x1) / 2, (y0 + y1) / 2, 9 * S, d + 3 * S, 1, an, .2, [1, .9, .5]);
+      }
+      const q = ((this.t - this.shown.t0) * .9) % 1 * (all.length - 1), i = Math.floor(q), f = q - i; this.e('spark', mix(all[i][0], all[i + 1][0], f), mix(all[i][1], all[i + 1][1], f), 90 * S, 90 * S, 1, this.t * 2, 1, [1, .95, .7]);
+    }
+  }
+  show(wins) { this.shown = wins && { wins, t0: this.t, cells: new Set(wins.flatMap(w => LINES[w.line].slice(0, w.count).map((row, r) => r * 3 + row))) }; }
+  showCells(cells) { this.shown = { wins: [], t0: this.t, cells: new Set(cells.map(([r, y]) => r * 3 + y)) }; }
+  // ---- počasie cez celú mapu ----
+  weather(s, dur = 2.2) {
+    const kind = ['sun', 'storm', 'sun', 'fog', 'rain', 'snow', 'fog', 'fog'][s]; this.fx = this.fx.filter(f => f.t > f.dur - .4).concat({ kind, t: 0, dur });
+    ({ sun: sfx.sun, storm: sfx.storm, fog: sfx.fog, rain: sfx.rain, snow: sfx.snow })[kind](); if (kind === 'storm' && !calm) this.bolts = [rnd(.15, .4), rnd(.5, .75)];
+  }
+  drawWeather(dt) {
+    const L = this.L, S = L.S, w = L.port ? L.W : L.rx + L.cw * 4.6, h = L.floor;
+    for (const f of this.fx) {
+      f.t += dt; const a = clamp(f.t / .3) * clamp((f.dur - f.t) / .6);
+      if (f.kind === 'sun') { this.e('rays', w * .5, L.ry + L.ch, w * 1.7, w * 1.7, .32 * a, f.t * .12, 1, GOLD); this.e('dot', w * .5, L.ry + L.ch, w * 1.3, h * 1.7, .22 * a, 0, 1, GOLD); }
+      if (f.kind === 'fog') for (let i = 0; i < 9; i++) this.e('puff', ((i * .19 + f.t * .07 + i * i * .03) % 1.3 - .15) * w, h * (.3 + (i % 4) * .17), w * .55, h * .28, .26 * a, 0, .1, [.85, .92, 1]);
+      if (f.kind === 'rain' || f.kind === 'storm') for (let i = 0; i < 90; i++) { const q = (i * .137 + f.t * (1.5 + (i % 5) * .16)) % 1.1, X = ((i * 73) % 101) / 101 * w * 1.1 - q * w * .05; this.e('drop', X, q * h, 5 * S, 58 * S, .6 * a, .09, .7, [.6, .85, 1]); }
+      if (f.kind === 'snow') for (let i = 0; i < 70; i++) { const q = (i * .137 + f.t * (.2 + (i % 5) * .05)) % 1.05, X = ((i * 73) % 101) / 101 * w + Math.sin(f.t * 1.4 + i) * 22 * S, z = (12 + (i % 4) * 9) * S; this.e('flake', X, q * h, z, z, .9 * a, f.t + i, .2); }
+      if (f.kind === 'storm' && this.bolts) this.bolts.forEach((x, i) => { const s = f.t - .1 - i * .75; if (s > 0 && s < .32) { const p = s < .06 ? 1 : (1 - s / .32); this.e('bolt', x * w, h * .4, h * .8, h * .85, p, 0, 1, [.85, .93, 1]); this.e('white', w / 2, h / 2, w * 1.4, h * 1.1, .2 * p, 0, 1, [.6, .75, 1]); } });
+    }
+    this.fx = this.fx.filter(f => f.t < f.dur);
+  }
+  // ---- moderátorka ----
+  updateAnchor(dt) {
+    const a = this.a, t = this.t, m = calm ? .3 : 1; a.breath = Math.sin(t * 1.55) * m; a.sway = Math.sin(t * .62) * m;
+    a.talk = Math.max(0, a.talk - dt); a.lift = Math.max(0, a.lift - dt); const up = a.lift > 0 ? .17 : 0;
+    a.arm = mix(a.arm, up + Math.sin(t * .9) * .018 * m + (a.talk ? Math.sin(t * 3.1) * .03 * m : 0), 1 - Math.exp(-dt * 7));
+    a.head = mix(a.head, (Math.sin(t * .5) * .014 + Math.sin(t * .23 + 1) * .012 + (a.talk ? Math.sin(t * 2.7) * .016 : 0) + (up ? .025 : 0)) * m, 1 - Math.exp(-dt * 6));
+    const want = a.talk > .15 ? clamp(.45 + .45 * Math.sin(t * 17) * Math.sin(t * 6.3 + 1) + .25 * Math.sin(t * 11)) : 0; a.mouth = mix(a.mouth, want, 1 - Math.exp(-dt * 22));
+    a.nextBlink -= dt; if (a.nextBlink < 0) a.nextBlink = Math.random() < .15 ? .28 : rnd(2.2, 5.2); const b = a.nextBlink; a.blink = b < .17 ? Math.sin(b / .17 * Math.PI) ** .7 : 0;
+    a.light = this.flash * .25;
+  }
+  drawBg(y0 = 0) {
+    const L = this.L, T = L.port ? this.port : this.land, [x, y, k] = L.bg, top = Math.max(y0, y), sy = (top - y) / k, sh = Math.min(T.h - sy, (L.A - top) / k + 2);
+    this.gl.quad(T, 0, sy, T.w, sh, x + T.w * k / 2, top + sh * k / 2, T.w * k, sh * k);
+  }
+  ambient() {
+    const L = this.L, S = L.S, w = L.port ? L.W : L.W * .83, m = calm ? .2 : 1;
+    for (const p of this.wind) { p.x += .00055 * p.s * m; if (p.x > 1.05) { p.x = -.05; p.y = Math.random(); } const y = p.y + .05 * Math.sin(p.x * 7 + p.y * 9), an = Math.atan2(.35 * Math.cos(p.x * 7 + p.y * 9) * L.floor, w); this.e('line', p.x * w, y * L.floor, 3 * S, 80 * S * p.s, .2 * Math.sin(clamp(p.x) * Math.PI), an - Math.PI / 2, 1, [.55, .85, 1]); }
+    [[.018, 1], [.984, -1]].forEach(([x, d], i) => { const q = d * (.42 + .07 * Math.sin(this.t * .4 + i * 2) * m), l = L.floor * 1.25; this.e('drop', L.W * x - Math.sin(-q) * l / 2, L.floor * .04 + Math.cos(q) * l / 2, L.W * .16, l, .1, Math.PI - q, 1, [.6, .82, 1]); });
+    for (let i = 0; i < 9; i++) this.e('dot', L.W * ((i * .127 + .06) % 1), L.floor + 10 * S, 190 * S, 26 * S, .18 + .14 * Math.sin(this.t * .8 + i * 2.1), 0, 1, i % 3 ? [.3, .7, 1] : [1, .75, .4]);
+  }
+  drawRadarStage() {
+    const k = this.radarBig; if (k <= 0) return; const L = this.L, [x, y] = this.cell(2, 1), R = L.port ? L.ch * 2.7 : L.cw * 5.4;
+    const w = L.W; this.gl.flush(); this.e('white', w / 2, (L.port ? (L.top + L.A) / 2 : L.A / 2), w * 1.02, L.port ? L.A - L.top : L.A * 1.02, .5 * k, 0, 0, [0, .05, .06]);
+    this.e('dot', x, y, R * 1.2, R * .9, .3 * k, 0, 1, [.05, .7, .25]); const sq = L.port ? 1 : .62;
+    for (const f of [.3, .6, .9, 1.2]) this.e('ring', x, y, R * f, R * f * sq, .4 * k, 0, 1, [.2, 1, .4]); this.e('line', x, y, 3 * L.S, R * .75, .35 * k, 0, 1, [.2, 1, .4]); this.e('line', x, y, 3 * L.S, R * 1.15, .35 * k, Math.PI / 2, 1, [.2, 1, .4]);
+    this.e('sweep', x, y, R * 1.15, R * 1.15, .55 * k, this.t * 1.5, 1, [.15, .95, .35]);
+  }
+  frame(dt) {
+    const G = this.gl, L = this.L; this.t += dt; this.updateReels(dt); this.updateAnchor(dt);
+    this.dim = mix(this.dim, this.shown ? 1 : 0, 1 - Math.exp(-dt * 10)); for (const k of ['hide', 'radarBig']) this[k] = clamp(this[k] + (this.bonus ? dt : -dt) * 2.6);
+    G.begin(L.W, L.H, this.dpr); this.drawBg(); this.ambient();
+    if (L.port) {
+      this.e('dot', L.anc[0] + L.anc[2] * .6, L.anc[1] + L.anc[3] * .3, L.anc[2] * 1.5, L.anc[2] * 1.5, .22, 0, 1, [.4, .75, 1]);
+      G.anchor(this.anc, ...L.anc, this.a); this.drawBg(L.top); const S = L.S, y = L.top;
+      this.e('white', L.W / 2, y + 26 * S, L.W, 52 * S, .55, 0, 0, [0, .04, .16]); this.e('dot', L.W / 2, y, L.W * 1.3, 70 * S, .55, 0, 1, GOLD); this.e('white', L.W / 2, y, L.W, 7 * S, 1, 0, 0, [1, .76, .3]); this.e('white', L.W / 2, y - 2 * S, L.W, 2 * S, 1, 0, 0, [1, .95, .7]); this.e('white', L.W / 2, y + 7 * S, L.W, 3 * S, 1, 0, 0, [.45, .24, .04]);
+    }
+    this.drawRadarStage(); this.drawReels(); this.drawWeather(dt); if (!L.port) G.anchor(this.anc, ...L.anc, this.a); G.flush();
+  }
+  run(tick) {
+    let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; tick(dt); this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  }
+}
