@@ -17,6 +17,7 @@ cd sunny-jackpots && python3 -m http.server 8000
 - 5 valcov, 3 riadky, 20 pevných línií, výplata zľava doprava
 - **Slnko** je wild a zároveň najlepšie platený symbol
 - **Dopplerov radar** je len na valcoch 1, 3 a 5; tri radary otvoria hru o jackpot
+- Výhru hry o jackpot oznámi pop-up, ktorý hráč odklikne; scéna sa potom zmení na fialovú búrkovú noc
 - V hre o jackpot sa odkrýva 12 búrkových buniek, vyhrávajú tri rovnaké. Úroveň sa žrebuje pri spustení hry, výber buniek ju nemení (uvádzajú to aj pravidlá v hre)
 
 | Jackpot | Násobok stávky | Priemerne raz za |

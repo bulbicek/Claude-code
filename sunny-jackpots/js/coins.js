@@ -7,7 +7,7 @@ const sheet = document.createElement('canvas'); sheet.width = Z * N; sheet.heigh
   c.scale(Math.max(.1, k), 1); c.fillStyle = '#a85c05'; c.beginPath(); for (let j = 0; j < 24; j++) { const a = j / 24 * Math.PI * 2, r = j % 2 ? 15 : 25; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fill(); c.restore(); } }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function coins(sec, perSec) { if (calm) perSec *= .2; left = sec; rate = perSec; if (!run) { run = true; d = Math.min(devicePixelRatio || 1, 1.5); let last = performance.now(); const f = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; step(dt); if (P.length || left > 0) requestAnimationFrame(f); else { run = false; g.clearRect(0, 0, cv.width, cv.height); } }; requestAnimationFrame(f); } }
-export const stopCoins = () => { left = 0; };
+export const stopCoins = (now = false) => { left = 0; if (now) P = []; };
 function step(dt) {
   W = innerWidth; H = innerHeight; if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); } if (cv.height !== Math.round(H * d)) cv.height = Math.round(H * d);
   const u = Math.min(W, H) / 800; if (left > 0) { left -= dt; acc += dt * rate; while (acc > 1) { acc--; const s = Math.random() < .5 ? -1 : 1; P.push({ x: W / 2 - s * W * .42 * Math.random(), y: H * 1.03, vx: s * (60 + Math.random() * 260) * u, vy: -(850 + Math.random() * 620) * u * Math.max(1, H / 900 / u * .8), s: (30 + Math.random() * 42) * u, f: Math.random() * N, w: 8 + Math.random() * 16, r: Math.random() * 6 }); } }

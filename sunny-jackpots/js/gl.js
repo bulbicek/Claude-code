@@ -3,8 +3,13 @@ const VS = `#version 300 es
 in vec2 p; in vec2 t; in vec4 c; uniform vec2 r; out vec2 u; out vec4 k;
 void main(){ u=t; k=c; gl_Position=vec4(p/r*2.-1.,0,1)*vec4(1,-1,1,1); }`;
 const FS = `#version 300 es
-precision mediump float; in vec2 u; in vec4 k; uniform sampler2D s; out vec4 o;
-void main(){ vec4 t=texture(s,u); o=vec4(t.rgb*k.rgb, t.a*k.a); }`;
+precision highp float; in vec2 u; in vec4 k; uniform sampler2D s; uniform vec4 w; out vec4 o;
+// w = stred vlny (px), polomer, šírka okraja: vnútri vlny sa modré štúdio prefarbí na fialovú búrkovú noc
+vec3 night(vec3 c){ float l=dot(c,vec3(.25,.45,.3)), e=max(0.,c.g-c.b*.52)*1.6;
+  vec3 v=mix(vec3(.045,.0,.12),vec3(.40,.05,.56),smoothstep(.02,.42,l)); v=mix(v,vec3(1.,.42,.62),smoothstep(.40,.66,l)); return mix(v,vec3(1.,.86,.55),smoothstep(.66,.95,l))+vec3(.16,.02,.05)*e; }
+void main(){ vec4 t=texture(s,u); vec3 c=t.rgb;
+  if(w.z>0.){ float d=distance(gl_FragCoord.xy,w.xy); c=mix(c,night(c),1.-smoothstep(w.z-w.w,w.z,d)); c+=vec3(1.,.75,.3)*exp(-pow((d-w.z+w.w*.5)/(w.w*.28),2.))*.55; }
+  o=vec4(c*k.rgb, t.a*k.a); }`;
 // Priehľadnosť v k.rgb je už vynásobená; k.a = 0 znamená čisté sčítanie svetla.
 
 const ANCHOR_VS = `#version 300 es
@@ -13,7 +18,7 @@ void main(){ u=p*1.1-.05; gl_Position=vec4((b.xy+b.zw*u)/r*2.-1.,0,1)*vec4(1,-1,
 const ANCHOR_FS = `#version 300 es
 precision highp float; in vec2 u; uniform sampler2D s; uniform vec3 body; uniform vec4 face; out vec4 o;
 // body = dych, náklon tela, uhol ruky; face = uhol hlavy, žmurk, ústa, jas
-const vec2 Z=vec2(964.,1314.);
+const vec2 Z=vec2(1024.,1314.);
 vec2 rot(vec2 p, vec2 c, float a){ float s=sin(a),k=cos(a); p-=c; return c+vec2(k*p.x-s*p.y, s*p.x+k*p.y); }
 vec4 S(vec2 p){ return texture(s,p/Z); }
 void lid(inout vec4 c, vec2 P, vec2 e, float tilt, float w, float up, float lo, float b){
@@ -103,7 +108,7 @@ export class GL {
   }
   flush() {
     if (!this.n || !this.tex) { this.n = 0; return; }
-    const g = this.g; g.useProgram(this.prog.p); g.uniform2f(this.prog.u.r, this.W, this.H);
+    const g = this.g; g.useProgram(this.prog.p); g.uniform2f(this.prog.u.r, this.W, this.H); g.uniform4f(this.prog.u.w, ...(this.wave || [0, 0, 0, 1]));
     g.bindVertexArray(this.vao); g.bindBuffer(g.ARRAY_BUFFER, this.vb); g.bufferSubData(g.ARRAY_BUFFER, 0, this.buf, 0, this.n * 32);
     g.bindTexture(g.TEXTURE_2D, this.tex.t); g.drawElements(g.TRIANGLES, this.n * 6, g.UNSIGNED_SHORT, 0); this.n = 0;
   }

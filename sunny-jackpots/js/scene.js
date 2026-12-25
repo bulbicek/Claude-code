@@ -11,8 +11,8 @@ const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = 
 
 export class Scene {
   constructor(canvas) {
-    this.gl = new GL(canvas); this.t = 0; this.parts = []; this.fx = []; this.flash = 0; this.dim = 0; this.hide = 0; this.radarBig = 0;
-    this.win = null; this.shown = null; this.hot = -1; this.shake = 0;
+    this.gl = new GL(canvas); this.t = 0; this.parts = []; this.fx = []; this.flash = 0; this.dim = 0; this.hide = 0;
+    this.storm = 0; this.win = null; this.shown = null; this.hot = -1; this.shake = 0;
     this.reels = STRIPS.map((s, r) => ({ r, off: 3, map: new Map(), base: Math.floor(Math.random() * s.length), v: 0, mode: 'idle', land: [0, 0, 0] }));
     this.a = { breath: 0, sway: 0, arm: 0, head: 0, blink: 0, mouth: 0, light: 0, talk: 0, lift: 0, nextBlink: 2 };
     this.wind = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: rnd(.4, 1) }));
@@ -28,17 +28,18 @@ export class Scene {
     if (!L.port) {
       const S = L.S = Math.min(W / 1672, A / 807), ex = W - 1672 * S, ey = A - 807 * S;
       L.cw = 243 * S; L.ch = 195 * S + Math.min(ey * .2, 40 * S); L.sz = Math.min(L.ch * 1.24, 242 * S);
-      L.rx = 155 * S + ex * .42; L.floor = A - 55 * S; L.top = 150 * S;
-      L.ry = (L.top + L.floor) / 2 + 20 * S - L.ch; const k = 1 + Math.min(.12, ey / (807 * S));
-      const aw = 482 * S * k, ah = 657 * S * k; L.anc = [W - aw + 7 * S, A - ah + 6 * S, aw, ah];
-      L.capt = [L.rx - 100 * S, L.floor + 6 * S, 1190 * S, 44 * S]; L.logo = [W - 312 * S, 2 * S, 300 * S]; L.jack = [L.rx - 101 * S, 18 * S, S];
+      L.rx = 155 * S + ex * .5; L.floor = A - 55 * S; L.top = 150 * S;
+      L.ry = (L.top + L.floor) / 2 + 20 * S - L.ch; const k = 1 + Math.min(.06, ey / (807 * S));
+      const aw = 512 * S * k, ah = 657 * S * k; // končeky prstov (3 % šírky obrázka) siahajú kúsok do bunky piateho valca
+      L.anc = [L.rx + L.cw * 4.33 - aw * .03, A - ah + 6 * S, aw, ah];
+      L.capt = [L.rx - 100 * S, L.floor + 6 * S, 1190 * S, 44 * S]; L.logo = [L.rx + 1205 * S, 2 * S, 300 * S]; L.jack = [L.rx - 101 * S, 18 * S, S];
       if (ey > 60 * S) L.logo[1] = Math.max(2 * S, L.anc[1] - 172 * S);
     } else {
       const S = L.S = Math.min(W / 1080, A / 1390), m = (W - 1080 * S) / 2;
       L.cw = 212 * S; L.ch = 186 * S + clamp((A - 1500 * S) * .12, 0, 22 * S); L.sz = Math.min(L.ch * 1.26, 224 * S); L.rx = m + 116 * S;
       L.floor = A - 92 * S; L.ry = L.floor - L.ch * 2.5 - 8 * S; L.top = L.ry - L.ch * .62;
-      const z0 = 292 * S, z = L.top - z0, k = z / (657 * .60), aw = Math.min(482 * k, W * .86), ah = aw / 482 * 657;
-      L.anc = [W - aw + 6 * S - m * .4, L.top - ah * .60, aw, ah]; L.capt = [m + 16 * S, L.floor + 14 * S, 1048 * S, 64 * S];
+      const z0 = 292 * S, z = L.top - z0, k = z / (657 * .60), aw = Math.min(512 * k, W * .91), ah = aw / 512 * 657;
+      L.anc = [W - aw * .945 + 6 * S - m * .4, L.top - ah * .60, aw, ah]; L.capt = [m + 16 * S, L.floor + 14 * S, 1048 * S, 64 * S];
       const lw = Math.min(z * .92, 430 * S); L.logo = [m + 14 * S, z0 + Math.max(0, z * .05), lw]; L.jack = [m + 14 * S, 14 * S, S];
     }
     const T = L.port ? this.port : this.land, fy = .8, k = Math.max(W / T.w, L.floor / (T.h * fy), (A - L.floor) / (T.h * (1 - fy)));
@@ -147,11 +148,13 @@ export class Scene {
     a.head = mix(a.head, (Math.sin(t * .5) * .014 + Math.sin(t * .23 + 1) * .012 + (a.talk ? Math.sin(t * 2.7) * .016 : 0) + (up ? .025 : 0)) * m, 1 - Math.exp(-dt * 6));
     const want = a.talk > .15 ? clamp(.45 + .45 * Math.sin(t * 17) * Math.sin(t * 6.3 + 1) + .25 * Math.sin(t * 11)) : 0; a.mouth = mix(a.mouth, want, 1 - Math.exp(-dt * 22));
     a.nextBlink -= dt; if (a.nextBlink < 0) a.nextBlink = Math.random() < .15 ? .28 : rnd(2.2, 5.2); const b = a.nextBlink; a.blink = b < .17 ? Math.sin(b / .17 * Math.PI) ** .7 : 0;
-    a.light = this.flash * .25;
+    a.light = 0;
   }
   drawBg(y0 = 0) {
     const L = this.L, T = L.port ? this.port : this.land, [x, y, k] = L.bg, top = Math.max(y0, y), sy = (top - y) / k, sh = Math.min(T.h - sy, (L.A - top) / k + 2);
-    this.gl.quad(T, 0, sy, T.w, sh, x + T.w * k / 2, top + sh * k / 2, T.w * k, sh * k);
+    const G = this.gl, n = this.storm; G.flush();
+    if (n > 0) { const c = this.cell(2, 1), d = this.dpr, R = Math.hypot(L.W, L.H) * 1.15; G.wave = [c[0] * d, (L.H - c[1]) * d, Math.max(.01, ease(n) * R * d), R * .12 * d]; }
+    G.quad(T, 0, sy, T.w, sh, x + T.w * k / 2, top + sh * k / 2, T.w * k, sh * k); G.flush(); G.wave = null;
   }
   ambient() {
     const L = this.L, S = L.S, w = L.port ? L.W : L.W * .83, m = calm ? .2 : 1;
@@ -159,23 +162,33 @@ export class Scene {
     [[.018, 1], [.984, -1]].forEach(([x, d], i) => { const q = d * (.42 + .07 * Math.sin(this.t * .4 + i * 2) * m), l = L.floor * 1.25; this.e('drop', L.W * x - Math.sin(-q) * l / 2, L.floor * .04 + Math.cos(q) * l / 2, L.W * .16, l, .1, Math.PI - q, 1, [.6, .82, 1]); });
     for (let i = 0; i < 9; i++) this.e('dot', L.W * ((i * .127 + .06) % 1), L.floor + 10 * S, 190 * S, 26 * S, .18 + .14 * Math.sin(this.t * .8 + i * 2.1), 0, 1, i % 3 ? [.3, .7, 1] : [1, .75, .4]);
   }
-  drawRadarStage() {
-    const k = this.radarBig; if (k <= 0) return; const L = this.L, [x, y] = this.cell(2, 1), R = L.port ? L.ch * 2.7 : L.cw * 5.4;
-    const w = L.W; this.gl.flush(); this.e('white', w / 2, (L.port ? (L.top + L.A) / 2 : L.A / 2), w * 1.02, L.port ? L.A - L.top : L.A * 1.02, .5 * k, 0, 0, [0, .05, .06]);
-    this.e('dot', x, y, R * 1.2, R * .9, .3 * k, 0, 1, [.05, .7, .25]); const sq = L.port ? 1 : .62;
-    for (const f of [.3, .6, .9, 1.2]) this.e('ring', x, y, R * f, R * f * sq, .4 * k, 0, 1, [.2, 1, .4]); this.e('line', x, y, 3 * L.S, R * .75, .35 * k, 0, 1, [.2, 1, .4]); this.e('line', x, y, 3 * L.S, R * 1.15, .35 * k, Math.PI / 2, 1, [.2, 1, .4]);
-    this.e('sweep', x, y, R * 1.15, R * 1.15, .55 * k, this.t * 1.5, 1, [.15, .95, .35]);
+  // ---- scéna hry o jackpot: fialová búrková noc, vír mrakov, zlaté iskry ----
+  drawStorm(dt) {
+    const k = ease(this.storm); if (k <= 0) return; const L = this.L, S = L.S, t = this.t, [x, y] = this.cell(2, 1), w = L.port ? L.W : L.cw * 6.4, y0 = L.port ? L.top : 0, h = L.floor - y0, m = calm ? .25 : 1;
+    const R = L.port ? L.ch * 2.7 : L.cw * 5.4, sq = L.port ? 1 : .62, box = v => !L.port || v > y0 + 8 * S;
+    this.e('dot', x, y, R * 1.5, R * 1.1, .3 * k, 0, 1, [.62, .1, .75]); this.e('rays', x, y, R * 1.7, R * 1.7, .16 * k, t * .06 * m, 1, [1, .55, .35]);
+    for (let i = 0; i < 26; i++) { const q = i * 2.4 + t * (.16 + (i % 4) * .03) * m, r = (.46 + (i % 5) * .13) * R * .62, X = x + Math.cos(q) * r * 1.25, Y = y + Math.sin(q) * r * sq * .95, z = (300 + (i % 3) * 120) * S * (L.port ? .75 : 1); if (box(Y - z * .16)) this.e('puff', X, Y, z, z * .42, .5 * k, q + Math.PI / 2, .1, i % 3 ? [.2, .07, .36] : [.62, .26, .6]); }
+    for (const f of [.3, .6, .9, 1.2]) this.e('ring', x, y, R * f, R * f * sq, .42 * k, 0, 1, [.25, 1, .55]);
+    const p = (t * .45 * m) % 1; this.e('ring', x, y, R * 1.2 * p, R * 1.2 * p * sq, .8 * k * (1 - p), 0, 1, GOLD); this.e('sweep', x, y, R * 1.15, R * 1.15, .38 * k, t * 1.5, 1, [.2, 1, .5]);
+    // stúpajúce iskry a jagavé hviezdičky
+    for (let i = 0; i < (calm ? 14 : 80); i++) { const q = (i * .137 + t * (.07 + (i % 7) * .017)) % 1, X = x + (((i * 73) % 101) / 101 - .5) * w + Math.sin(t * 1.1 + i * 1.7) * 26 * S, Y = L.floor - q * h, a = Math.sin(q * Math.PI) * (.55 + .45 * Math.sin(t * 5 + i * 2)), z = (i % 6 ? 20 + (i % 4) * 9 : 74) * S; if (box(Y)) this.e(i % 6 ? 'dot' : 'spark', X, Y, z, z, a * k * (i % 6 ? 1 : .8), t * .5, 1, i % 3 ? GOLD : [1, .5, .75]); }
+    if (!calm) { this.nextBolt = (this.nextBolt ?? 1.5) - dt; if (this.nextBolt < -.35) this.nextBolt = rnd(2.2, 4.5); const s = -this.nextBolt; if (s > 0) { const f = s < .05 ? 1 : Math.max(0, 1 - s / .35); if (!this.boltX || s < dt * 1.5) this.boltX = x + (Math.random() < .5 ? -1 : 1) * rnd(.2, .42) * w; this.e('bolt', this.boltX, y0 + h * .3, h * .62, h * .6, f * k, 0, 1, [1, .8, 1]); this.e('dot', this.boltX, y0 + h * .2, h * 1.4, h * .9, .4 * f * k, 0, 1, [.8, .45, 1]); } }
+  }
+  burst(x, y, c = GOLD, n = 26) { if (calm) n = 6; for (let i = 0; i < n; i++) { const a = rnd(0, 7), v = rnd(120, 620) * this.L.S; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(.5, 1.1), t: 0, z: rnd(18, 60) * this.L.S, s: i % 3 === 0, c }); } this.parts.push({ x, y, vx: 0, vy: 0, l: .5, t: 0, z: 0, ring: 420 * this.L.S, c }); }
+  drawParts(dt) {
+    for (const p of this.parts) { p.t += dt; const f = p.t / p.l, a = Math.max(0, 1 - f); if (p.ring) { this.e('ring', p.x, p.y, p.ring * f, p.ring * f, a, 0, 1, p.c); continue; } p.vx *= 1 - 2.4 * dt; p.vy += (260 * this.L.S - p.vy * 1.6) * dt; p.x += p.vx * dt; p.y += p.vy * dt; this.e(p.s ? 'spark' : 'dot', p.x, p.y, p.z, p.z, a, p.t * 3, 1, p.c); }
+    this.parts = this.parts.filter(p => p.t < p.l);
   }
   frame(dt) {
     const G = this.gl, L = this.L; this.t += dt; this.updateReels(dt); this.updateAnchor(dt);
-    this.dim = mix(this.dim, this.shown ? 1 : 0, 1 - Math.exp(-dt * 10)); for (const k of ['hide', 'radarBig']) this[k] = clamp(this[k] + (this.bonus ? dt : -dt) * 2.6);
+    this.dim = mix(this.dim, this.shown ? 1 : 0, 1 - Math.exp(-dt * 10)); this.hide = clamp(this.hide + (this.bonus ? dt : -dt) * 2.6); this.storm = clamp(this.storm + (this.bonus ? dt : -dt) / 1.1);
     G.begin(L.W, L.H, this.dpr); this.drawBg(); this.ambient();
     if (L.port) {
       this.e('dot', L.anc[0] + L.anc[2] * .6, L.anc[1] + L.anc[3] * .3, L.anc[2] * 1.5, L.anc[2] * 1.5, .22, 0, 1, [.4, .75, 1]);
       G.anchor(this.anc, ...L.anc, this.a); this.drawBg(L.top); const S = L.S, y = L.top;
       this.e('white', L.W / 2, y + 26 * S, L.W, 52 * S, .55, 0, 0, [0, .04, .16]); this.e('dot', L.W / 2, y, L.W * 1.3, 70 * S, .55, 0, 1, GOLD); this.e('white', L.W / 2, y, L.W, 7 * S, 1, 0, 0, [1, .76, .3]); this.e('white', L.W / 2, y - 2 * S, L.W, 2 * S, 1, 0, 0, [1, .95, .7]); this.e('white', L.W / 2, y + 7 * S, L.W, 3 * S, 1, 0, 0, [.45, .24, .04]);
     }
-    this.drawRadarStage(); this.drawReels(); this.drawWeather(dt); if (!L.port) G.anchor(this.anc, ...L.anc, this.a); G.flush();
+    this.drawStorm(dt); this.drawReels(); this.drawWeather(dt); this.drawParts(dt); if (!L.port) G.anchor(this.anc, ...L.anc, this.a); G.flush();
   }
   run(tick) {
     let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; tick(dt); this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);

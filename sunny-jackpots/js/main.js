@@ -1,7 +1,7 @@
 import * as E from './engine.js';
 import { Scene } from './scene.js';
 import { T } from './i18n.js';
-import { sfx, unlock, setSound, duck } from './audio.js';
+import { sfx, unlock, setSound, duck, bonusMusic } from './audio.js';
 import { coins, stopCoins } from './coins.js';
 
 const $ = id => document.getElementById(id), root = document.documentElement;
@@ -105,17 +105,24 @@ async function celebrate(title, amount, ms, rate) {
 }
 
 // ---- hra o jackpot ----
+const SPARK = [[1, .4, .3], [.8, .45, 1], [.4, .7, 1], [.4, 1, .55]];
+// Oznámenie výhry hry o jackpot. Čaká, kým ho hráč odklikne (klik kamkoľvek, medzerník alebo Enter).
+function announce(bet) {
+  const x = t(), box = $('won'), go = $('go'); box.querySelector('h2').textContent = x.wonTitle; box.querySelector('.sub').textContent = x.wonText; box.querySelector('.upto').textContent = `${x.upTo} ${whole(E.JACKPOTS[0].mult * bet)}`; go.textContent = x.click;
+  box.hidden = false; sfx.fanfare(); coins(1.4, 26); go.focus({ preventScroll: true });
+  return new Promise(done => { box.onclick = () => { box.onclick = null; sfx.coin(); stopCoins(true); box.hidden = true; done(); }; });
+}
 async function jackpotGame(res, before) {
   const { tier, order, amount } = res.jackpot, grid = $('picks'); auto = false; inBonus = true; texts(); clearInterval(cycle); $('pop').classList.remove('on');
-  scene.showCells(res.radars); scene.a.lift = 3; say(t().bonus, 3.5); sfx.bonus(); await wait(2300); scene.show(null); scene.bonus = true; document.body.classList.add('bonus'); $('m1').textContent = t().pick; $('msg').classList.add('win'); say(t().pick, 6);
+  scene.showCells(res.radars); scene.a.lift = 3; say(t().bonus, 3.5); sfx.bonus(); await wait(1500); await announce(res.bet); scene.show(null); scene.bonus = true; bonusMusic(true); document.body.classList.add('bonus'); $('m1').textContent = t().pick; $('msg').classList.add('win'); say(t().pick, 6);
   const cnt = [0, 0, 0, 0]; let n = 0;
   const tiles = order.map((_, i) => { const b = el('button', 'pk'); b.style.animationDelay = i * 45 + 'ms'; b.style.setProperty('--w', -i * .37 + 's'); b.setAttribute('aria-label', `${t().cell} ${i + 1}`); b.append(el('span', 'c'), el('span', 'f')); return b; }); grid.replaceChildren(...tiles); grid.hidden = false;
   const open = (b, k) => { b.lastElementChild.innerHTML = plaque(150, 118, k, t().j[k], whole(E.JACKPOTS[k].mult * res.bet), false); b.classList.add('open'); b.dataset.k = k; b.disabled = true; b.setAttribute('aria-label', t().j[k]); };
-  await new Promise(done => tiles.forEach(b => { b.onclick = () => { if (b.disabled || cnt[tier] === 3) return; const k = order[n++]; open(b, k); lamps(k, ++cnt[k]); sfx.reveal(3 - k); scene.a.lift = .8; if (cnt[k] === 2) sfx.radar(1); if (cnt[k] === 3) done(); }; }));
+  await new Promise(done => tiles.forEach(b => { b.onclick = () => { if (b.disabled || cnt[tier] === 3) return; const k = order[n++]; open(b, k); lamps(k, ++cnt[k]); sfx.reveal(3 - k); { const q = b.getBoundingClientRect(); scene.burst(q.x + q.width / 2, q.y + q.height / 2, SPARK[k], 18 + (3 - k) * 8); } scene.a.lift = .8; if (cnt[k] === 2) sfx.radar(1); if (cnt[k] === 3) done(); }; }));
   await wait(550); tiles.forEach(b => { if (+b.dataset.k === tier) b.classList.add('hit'); }); document.querySelectorAll('.jp').forEach((j, i) => j.classList.add(i === tier ? 'hot' : 'off')); sfx.win(9); say(t().jackSay[tier < 2 ? 0 : 1], 6);
   await wait(900); for (const b of tiles) if (!b.disabled) { b.classList.add('rest'); open(b, order[n++]); } await wait(1300);
   await celebrate(`${t().j[tier]} ${t().jwon}`, amount, [8000, 6000, 4200, 3000][tier], [90, 75, 50, 35][tier]);
-  scene.bonus = false; document.body.classList.remove('bonus'); grid.hidden = true; grid.replaceChildren(); document.querySelectorAll('.jp').forEach((j, i) => { j.className = 'jp'; lamps(i, 0); }); inBonus = false; shownCredit = before + amount; message(res.total + amount); creditText();
+  scene.bonus = false; bonusMusic(false); document.body.classList.remove('bonus'); grid.hidden = true; grid.replaceChildren(); document.querySelectorAll('.jp').forEach((j, i) => { j.className = 'jp'; lamps(i, 0); }); inBonus = false; shownCredit = before + amount; message(res.total + amount); creditText();
 }
 
 // ---- menu ----
@@ -139,7 +146,7 @@ function bind() {
   on('lang', () => { st.lang = st.lang === 'sk' ? 'en' : 'sk'; save(); texts(); if (!inBonus) { message(); layout(); } say(t().hello[1]); });
   const fs = root.requestFullscreen; if (!fs || !document.fullscreenEnabled) $('full').hidden = true; on('full', () => { (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}); });
   $('big').addEventListener('click', e => { if (e.target.id !== 'collect' && skip) skip(); });
-  addEventListener('keydown', e => { if (e.repeat || $('panel').open || (e.code !== 'Space' && e.code !== 'Enter')) return; if (e.target.closest('button') && (e.code === 'Enter' || inBonus || e.target.id === 'collect')) return; e.preventDefault(); unlock(); if (!inBonus) press(); else if (skip) skip(); });
+  addEventListener('keydown', e => { if (e.repeat || $('panel').open || (e.code !== 'Space' && e.code !== 'Enter')) return; if (e.target.closest('button') && (e.code === 'Enter' || inBonus || e.target.id === 'collect')) return; if (!$('won').hidden) { e.preventDefault(); $('go').click(); return; } e.preventDefault(); unlock(); if (!inBonus) press(); else if (skip) skip(); });
   addEventListener('keyup', e => { if (e.code === 'Space' && !inBonus && !$('panel').open && e.target.closest?.('button') && e.target.id !== 'collect') e.preventDefault(); });
   let h; addEventListener('resize', () => { clearTimeout(h); h = setTimeout(layout, 60); });
   const clock = () => { $('clock').textContent = new Date().toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }); }; clock(); setInterval(clock, 5000);

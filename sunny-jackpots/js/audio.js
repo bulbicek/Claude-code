@@ -26,14 +26,16 @@ function noise(t, len, vol, freq, q = 1, type = 'lowpass', to = 0) {
   n.connect(b).connect(g).connect(out); n.start(s, Math.random()); n.stop(s + len + .05); return { n, g };
 }
 const chords = [[45, 57, 60, 64, 67], [41, 57, 60, 65, 69], [48, 55, 60, 64, 71], [43, 55, 59, 62, 69]];
-function music() { // tichá štúdiová slučka
+const stormy = [[45, 57, 60, 64, 69], [44, 56, 59, 64, 68], [41, 57, 60, 65, 69], [40, 56, 59, 62, 68]]; let tense = false;
+export function bonusMusic(v) { tense = v; step = 0; duck(v ? .75 : .5); }
+function music() { // tichá štúdiová slučka, v hre o jackpot rýchlejšia a dramatickejšia
   if (!ac || document.hidden) { if (ac) nextT = ac.currentTime + .1; return; }
   while (nextT < ac.currentTime + .25) {
-    const t = nextT - ac.currentTime, c = chords[(step >> 4) % 4], k = step % 16;
-    if (k === 0 || k === 6 || k === 10) tone(c[0] - 12, t, .5, .13, 'triangle', musicBus);
+    const t = nextT - ac.currentTime, c = (tense ? stormy : chords)[(step >> 4) % 4], k = step % 16;
+    if (tense ? k % 2 === 0 : k === 0 || k === 6 || k === 10) tone(c[0] - 12, t, .5, .13, 'triangle', musicBus);
     if (k === 0) c.slice(1).forEach(n => tone(n, t, 2.3, .022, 'sawtooth', musicBus));
     if ([0, 3, 6, 8, 11, 14].includes(k)) tone(c[1 + (step * 7 + (step >> 3)) % 4] + 12, t, .3, .045, 'sine', musicBus);
-    nextT += .135; step++;
+    nextT += tense ? .105 : .135; step++;
   }
 }
 export function duck(v) { if (ac) musicBus.gain.setTargetAtTime(v, ac.currentTime, .25); }
