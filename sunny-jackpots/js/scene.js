@@ -18,9 +18,9 @@ export class Scene {
     this.wind = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), s: rnd(.4, 1) }));
   }
   async load(progress) {
-    const names = ['studio-land', 'studio-port', 'symbols', 'symbols-blur', 'symbols-glow', 'anchor']; let n = 0;
+    const names = ['studio-land', 'studio-port', 'symbols', 'symbols-blur', 'symbols-glow', 'anchor', 'wild']; let n = 0;
     const im = await Promise.all(names.map(k => load(`assets/${k}.webp`).then(i => (progress(++n / names.length), i))));
-    const T = im.map(i => this.gl.texture(i)); [this.land, this.port, this.sym, this.blur, this.glow, this.anc] = T; this.tfx = this.gl.texture(fxAtlas());
+    const T = im.map(i => this.gl.texture(i)); [this.land, this.port, this.sym, this.blur, this.glow, this.anc, this.wild] = T; this.tfx = this.gl.texture(fxAtlas());
   }
   // ---- rozloženie ----
   layout(W, H, barH) {
@@ -103,7 +103,7 @@ export class Scene {
   symbol(c, z, k, a) {
     const { s, x, y } = c, t = this.t, i = x * .01;
     const base = (rot = 0, al = a) => this.spr(this.sym, s, x, y, z, z, al, rot, 0, k, k, k);
-    if (s === 0) { base(c.on ? t * .7 : Math.sin(t * .8 + i) * .05); return; }
+    if (s === 0) { base(c.on ? t * .7 : Math.sin(t * .8 + i) * .05); const W = this.wild, w = z * .7 * (c.on ? 1.06 + .05 * Math.sin(t * 6) : 1); this.gl.quad(W, 0, 0, W.w, W.h, x, y + z * .01, w, w * W.h / W.w, a, 0, 0, k, k, k); return; }
     if (s === 7) { this.spr(this.sym, s, x + Math.sin(t * .9 + i + y) * z * .035, y, z, z, a, 0, 0, k, k, k); return; }
     base();
     if (s === RADAR) { const q = z * .706; this.e('sweep', x, y, q, q, .85 * a * k, t * 2.6 + c.R.r, 1, [.25, 1, .3]); if (this.t - c.R.land[0] < .9 && c.R.mode !== 'run' && c.row >= 0 && c.row < 3) { const f = (this.t - c.R.land[0]) / .9; this.e('ring', x, y, z * (.8 + f * 1.3), z * (.8 + f * 1.3), (1 - f) * a, 0, 1, GOLD); this.e('spark', x + z * .3, y - z * .33, z * .7 * (1 - f), z * .7 * (1 - f), 1 - f, f); } }

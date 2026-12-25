@@ -29,6 +29,10 @@ cd sunny-jackpots && python3 -m http.server 8000
 
 Teoretická návratnosť je 95,7 % (základná hra 72,2 %, jackpoty 23,5 %). Overenie: `node tools/rtp.mjs`.
 
+## Cheaty na testovanie
+
+Menu → Cheats (Cheaty) roztočí valce rovno na vybranú výhru, jackpot alebo symbol. Overenie: `node tools/cheats.mjs`. Pred ostrou prevádzkou treba záložku aj parameter `cheat` v `engine.js` odstrániť.
+
 ## Súbory
 
 - `js/engine.js` – matematika: pásy, výplaty, línie, jackpoty, náhodný generátor

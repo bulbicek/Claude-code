@@ -15,7 +15,7 @@ if (!E.BETS.includes(st.bet)) st.bet = 100;
 if (!Number.isSafeInteger(st.credit) || st.credit < 0) st.credit = START_CREDIT;
 if (!T[st.lang]) st.lang = 'en';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* nič */ } };
-let shownCredit = st.credit, busy = false, auto = false, force = false, inBonus = false, skip = null, tab = 0, scene, factI = 0, idle = 0;
+let shownCredit = st.credit, busy = false, auto = false, cheat = null, inBonus = false, skip = null, tab = 0, scene, factI = 0, idle = 0;
 const t = () => T[st.lang];
 
 const money = c => { const n = (c / 100).toLocaleString(st.lang === 'sk' ? 'sk-SK' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return st.lang === 'sk' ? `${n} €` : `€ ${n}`; };
@@ -82,7 +82,7 @@ const pause = ms => new Promise(done => { const h = setTimeout(() => { skip = nu
 async function play() {
   if (busy || inBonus) return;
   if (st.credit < st.bet) { auto = false; texts(); say(t().broke, 5); return; }
-  busy = true; clearInterval(cycle); $('pop').classList.remove('on'); st.credit -= st.bet; shownCredit = st.credit; const res = E.spin(st.bet, force); force = false;
+  busy = true; clearInterval(cycle); $('pop').classList.remove('on'); st.credit -= st.bet; shownCredit = st.credit; const res = E.spin(st.bet, cheat); cheat = null;
   // Výsledok je známy hneď, preto sa výhra uloží skôr, než sa prehrá animácia.
   const before = st.credit; st.credit += res.total + (res.jackpot ? res.jackpot.amount : 0); save(); message(); texts(); sfx.spin();
   const two = [0, 2].every(r => res.grid[r].includes(E.RADAR)), q = st.turbo, times = [0, 1, 2, 3, 4].map(r => q ? .2 + r * .07 : .55 + r * .24); if (two) times[4] += q ? .9 : 1.7;
@@ -99,7 +99,7 @@ async function play() {
 }
 let cycle = 0;
 async function presentWins(res, before) {
-  const x = res.total / st.bet, best = res.wins.reduce((a, w) => w.mult > a.mult ? w : a); scene.show(res.wins); scene.weather(best.sym, x >= 10 ? 4 : 2.3); scene.a.lift = 2.2;
+  const x = res.total / st.bet, best = E.bestWin(res.wins); scene.show(res.wins); scene.weather(best.sym, x >= 10 ? 4 : 2.3); scene.a.lift = 2.2;
   if (x >= 2 || Math.random() < .3) say(pick([t().on[best.sym]]), 3.4);
   if (x >= 10) { sfx.win(9); await pause(900); say(t().bigSay, 5); await celebrate(t().big[x >= 50 ? 2 : x >= 25 ? 1 : 0], res.total, x >= 50 ? 5200 : x >= 25 ? 4000 : 2800, x >= 25 ? 60 : 32); shownCredit = before + res.total; message(res.total); creditText(); }
   else { sfx.win(x); const p = $('pop'); if (x >= 1) { p.className = 'goldt on'; } await countUp(0, res.total, st.turbo ? 250 : Math.min(1300, 350 + x * 160), v => { message(v); p.textContent = money(v); shownCredit = before + v; creditText(); }); if (x >= 5) coins(.6, 30); await pause(auto || x < 1 ? 450 : 700); setTimeout(() => p.classList.remove('on'), 600); }
@@ -133,14 +133,29 @@ async function jackpotGame(res, before) {
 }
 
 // ---- menu ----
+const pic = s => `<span class="pic"><img src="assets/sym-${E.SYMBOLS[s]}.webp" alt="">${s ? '' : '<img class="wl" src="assets/wild.webp" alt="WILD">'}</span>`;
 function panel(i = tab) {
   tab = i; const x = t(), b = $('body'), nav = $('panel').querySelector('nav'); $('panel').setAttribute('aria-label', x.menu);
   nav.replaceChildren(...x.tabs.map((n, k) => { const q = el('button', '', n); q.setAttribute('role', 'tab'); q.setAttribute('aria-selected', k === i); q.onclick = () => { sfx.click(); panel(k); }; return q; }));
-  if (i === 0) { b.innerHTML = `<p class="note">${x.payNote} ${money(st.bet)}</p><div class="pays"><div class="wide"><img src="assets/sym-radar.webp" alt=""><h3>${x.names[8]}</h3><p>${x.radar}</p></div>` + E.PAYS.map((p, s) => `<div><img src="assets/sym-${E.SYMBOLS[s]}.webp" alt=""><h3>${x.names[s]}</h3><ul>${[2, 1, 0].map(k => `<li><b>${k + 3}</b>${money(Math.round(p[k] * st.bet))}</li>`).join('')}</ul></div>`).join('') + `<div class="wide"><img src="assets/sym-sun.webp" alt=""><h3>${x.names[0]}</h3><p>${x.wild}</p></div></div>`; }
+  if (i === 0) { b.innerHTML = `<p class="note">${x.payNote} ${money(st.bet)}</p><div class="pays"><div class="wide">${pic(8)}<h3>${x.names[8]}</h3><p>${x.radar}</p></div>` + E.PAYS.map((p, s) => `<div>${pic(s)}<h3>${x.names[s]}</h3><ul>${[2, 1, 0].map(k => `<li><b>${k + 3}</b>${money(Math.round(p[k] * st.bet))}</li>`).join('')}</ul></div>`).join('') + `<div class="wide">${pic(0)}<h3>${x.names[0]}</h3><p>${x.wild}</p></div></div>`; }
   if (i === 1) b.innerHTML = `<div class="ln">${E.LINES.map((l, k) => `<figure>${k + 1}<svg viewBox="0 0 50 30">${l.map((r, c) => [0, 1, 2].map(y => `<rect x="${c * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="2" fill="${y === r ? '#ffd23c' : '#1a4593'}"/>`).join('')).join('')}<polyline points="${l.map((r, c) => `${c * 10 + 5},${r * 10 + 5}`)}" fill="none" stroke="#fff" stroke-width="1.4"/></svg></figure>`).join('')}</div>`;
   if (i === 2) b.innerHTML = x.rules.map(r => `<p>${r}</p>`).join('') + `<p>${x.rtp}: ${(E.RTP * 100).toLocaleString(st.lang === 'sk' ? 'sk-SK' : 'en-US', { maximumFractionDigits: 1 })} %. ${x.odds} ${E.BONUS_ODDS} ${x.spins}.</p><p>${x.demo}</p>`;
-  if (i === 3) { const d = el('div', 'set'), r = el('button', 'btn y', x.settings.refill), f = el('button', 'btn y', x.settings.force); r.onclick = () => { st.credit = shownCredit = START_CREDIT; save(); creditText(); sfx.coin(); $('panel').close(); }; f.onclick = () => { force = true; $('panel').close(); say(x.forced, 4); }; d.append(r, f, el('p', '', x.settings.forceNote)); b.replaceChildren(d); }
+  if (i === 3) cheats(b);
   b.scrollTop = 0; if (!$('panel').open) $('panel').showModal();
+}
+
+// Každé tlačidlo zavrie menu a hneď roztočí valce s vybraným výsledkom.
+function cheats(b) {
+  const c = t().cheats, box = el('div', 'set'), run = q => () => { unlock(); $('panel').close(); if (st.credit < st.bet) { st.credit = shownCredit = START_CREDIT; } cheat = q; play(); };
+  const group = (title, items, cls = '') => { const g = el('div', 'row ' + cls); g.append(...items); box.append(el('h2', '', title), g); };
+  const btn = (label, note, f, cls = '') => { const q = el('button', 'btn y ' + cls); q.append(el('span', '', label)); if (note) q.append(el('small', '', note)); q.onclick = f; return q; };
+  box.append(el('p', '', c.note));
+  group(c.wins, [btn(c.small, '1–5×', run({ min: 1, max: 5 })), btn(t().big[0], '10–25×', run({ min: 10, max: 25 })), btn(t().big[1], '25–50×', run({ min: 25, max: 50 })), btn(t().big[2], '50×+', run({ min: 50 }))]);
+  group(c.jack, [...t().j.map((n, k) => btn(n, whole(E.JACKPOTS[k].mult * st.bet), run({ tier: k }), 'j' + k)), btn(c.random, '', run({ tier: null })), btn(c.two, '', run({ radars: 2 }))]);
+  group(c.weather, E.PAYS.map((_, k) => { const q = btn('', '', run({ sym: k, max: 10 })); q.innerHTML = pic(k); q.setAttribute('aria-label', t().names[k]); q.title = t().names[k]; return q; }), 'pics');
+  const add = n => () => { st.credit = n ? st.credit + n : START_CREDIT; shownCredit = st.credit; save(); creditText(); sfx.coin(); $('panel').close(); };
+  group(t().credits, [btn(`+ ${whole(100000)}`, '', add(100000)), btn(c.refill, whole(START_CREDIT), add(0))]);
+  b.replaceChildren(box);
 }
 
 function press() { if (skip) skip(); else if (scene.plan) scene.plan.fast(); else play(); }
@@ -166,5 +181,5 @@ async function boot() {
   scene.run(dt => { idle += dt; if (idle > 14 && !busy && !inBonus && !$('panel').open) say(t().facts[factI++ % t().facts.length], 7, true); });
   $('loading').classList.add('done'); setTimeout(() => { $('loading').remove(); say(t().hello[0], 5.5); }, 500);
 }
-if (new URLSearchParams(location.search).has('test')) globalThis.__game = { st, E, get scene() { return scene; }, play, force: () => { force = true; }, get busy() { return busy; }, get inBonus() { return inBonus; } };
+if (new URLSearchParams(location.search).has('test')) globalThis.__game = { st, E, get scene() { return scene; }, play, force: () => { cheat = { tier: null }; }, cheat: c => { cheat = c; }, get busy() { return busy; }, get inBonus() { return inBonus; } };
 boot();

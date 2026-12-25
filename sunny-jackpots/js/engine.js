@@ -112,16 +112,32 @@ export function jackpotOrder(tier) {
   }
 }
 
-// Kompletný výsledok jedného točenia. V ostrej prevádzke musí toto počítať server.
-export function spin(bet, forceBonus = false) {
-  const stops = STRIPS.map(s => randInt(s.length));
-  if (forceBonus) for (const r of [0, 2, 4]) {
+// Testovacie voľby: hľadá skutočnú kombináciu pásov, ktorá spĺňa zadanie.
+//  { min, max } výhra v násobkoch stávky, { sym } najlepšia výhra je na danom symbole,
+//  { radars: 2 } dva radary na valcoch 1 a 3, { tier } hra o jackpot s danou úrovňou (null = náhodná)
+function cheatStops(c) {
+  const rnd = s => Math.floor(Math.random() * s.length); let stops;
+  for (let i = 0; i < 2e6; i++) {
+    stops = STRIPS.map(rnd); const e = evaluate(windowAt(stops), 100), x = e.total / 100;
+    if (e.bonus) continue;
+    if (c.radars) { if (e.radars.length === 2 && !e.radars.some(q => q[0] === 4)) return stops; continue; }
+    if (c.sym !== undefined && (!e.wins.length || bestWin(e.wins).sym !== c.sym)) continue;
+    if (x >= (c.min ?? .01) && x < (c.max ?? Infinity)) return stops;
+  }
+  return stops;
+}
+export const bestWin = wins => wins.reduce((a, w) => w.mult > a.mult ? w : a);
+
+// Kompletný výsledok jedného točenia. V ostrej prevádzke musí toto počítať server a cheat tam nepatrí.
+export function spin(bet, cheat = null) {
+  const jack = cheat && 'tier' in cheat, stops = cheat && !jack ? cheatStops(cheat) : STRIPS.map(s => randInt(s.length));
+  if (jack) for (const r of [0, 2, 4]) {
     const at = STRIPS[r].map((s, i) => s === RADAR ? i : -1).filter(i => i >= 0);
     stops[r] = (at[randInt(at.length)] - randInt(ROWS) + STRIPS[r].length) % STRIPS[r].length;
   }
   const grid = windowAt(stops), res = { stops, grid, bet, ...evaluate(grid, bet) };
   if (res.bonus) {
-    const tier = drawJackpot();
+    const tier = jack && cheat.tier !== null ? cheat.tier : drawJackpot();
     res.jackpot = { tier, order: jackpotOrder(tier), amount: JACKPOTS[tier].mult * bet };
   }
   return res;
