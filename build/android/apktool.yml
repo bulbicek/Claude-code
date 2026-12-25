@@ -1,5 +1,5 @@
 version: 2.9.3
-apkFileName: b2eac4bb-Rit-versus-panelaky-1.7.3.apk
+apkFileName: b3b45a3e-Rit-versus-panelaky-2.2.apk
 isFrameworkApk: false
 usesFramework:
   ids:
@@ -12,8 +12,8 @@ packageInfo:
   forcedPackageId: 127
   renameManifestPackage: null
 versionInfo:
-  versionCode: 24
-  versionName: 2.2
+  versionCode: 25
+  versionName: 2.2.1
 resourcesAreCompressed: false
 sharedLibrary: false
 sparseResources: false

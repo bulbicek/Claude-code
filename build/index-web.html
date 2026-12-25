@@ -2569,7 +2569,10 @@ const EVENTS=[
 ];
 let EV=null,evT=100+Math.random()*60;
 const evOn=k=>EV&&EV.k===k;
-function evStart(){const ev=EVENTS[(rnd()*EVENTS.length)|0];EV={k:ev.k,n:ev.n,d:ev.d,dur:ev.dur,t:ev.dur};
+// a power cut only makes sense in the dark: it must be night now and stay night until the lights come back
+const isDark=t=>Math.sin(t*TAU)<-.06;
+const evCan=ev=>ev.k!=='tma'||(isDark(S.tod)&&isDark(S.tod+(ev.dur+2)/DAY));
+function evStart(){const list=EVENTS.filter(evCan),ev=list[(rnd()*list.length)|0];EV={k:ev.k,n:ev.n,d:ev.d,dur:ev.dur,t:ev.dur};
   toast(ev.n,ev.d);log(`${ev.n} ${ev.d}.`);SFX.fanfare();
   if(ev.k==='premie'){const g=Math.max(incomeOrb(60),orbVal()*40);for(let k=0;k<20;k++){const [x,y]=randLand();spawnOrb(x,y,groundAt(x,y)+5+rnd()*3,g/20,0,0,0)}}
   if(ev.k==='tma'){shake=Math.max(shake,.2)}
