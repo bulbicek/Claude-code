@@ -31,17 +31,6 @@ button:disabled{cursor:default}
 .jp.off{opacity:.45;transition:opacity .4s}
 #logo{position:fixed;z-index:2;pointer-events:none}
 
-/* titulok moderátorky */
-#caption{position:fixed;z-index:3;display:flex;align-items:stretch;font-size:max(12px,calc(23*var(--s)));opacity:0;transform:translateX(-24px);transition:opacity .3s,transform .3s;pointer-events:none;filter:drop-shadow(0 3px 6px #0008)}
-#caption.on{opacity:1;transform:none}
-#caption b{flex:none;background:linear-gradient(#f0463c,#b8130f);padding:0 .7em;display:grid;place-items:center;font-weight:800;clip-path:polygon(0 0,100% 0,calc(100% - .5em) 100%,0 100%)}
-#caption span{margin-left:-.3em;background:linear-gradient(#fff,#d5e3f6);color:#062056;padding:.18em 1.3em .18em .9em;display:flex;align-items:center;font-weight:700;line-height:1.1;clip-path:polygon(.5em 0,100% 0,calc(100% - .6em) 100%,0 100%);border-bottom:calc(3*var(--s)) solid #f3ad1c}
-
-#caption.flat{z-index:6;font-size:max(11px,calc(21*var(--k)));justify-content:center;align-items:center;gap:.7em;transform:none;filter:none}
-#caption.flat b{clip-path:none;padding:.12em .5em;border-radius:3px;font-size:.85em}
-#caption.flat span{display:block;margin:0;padding:0;border:0;clip-path:none;background:none;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#caption.flat.on~#bar #demo{visibility:hidden}
-
 /* výhry */
 .goldt{background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .035em 0 #7a3a00) drop-shadow(0 .06em .08em #000b)}
 #pop{position:fixed;z-index:4;transform:translate(-50%,-50%) scale(.4);opacity:0;font-weight:800;white-space:nowrap;font-size:calc(104*var(--s));line-height:1.1;pointer-events:none;transition:opacity .2s,transform .35s cubic-bezier(.2,1.8,.4,1)}

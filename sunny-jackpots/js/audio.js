@@ -1,5 +1,5 @@
 // Všetky zvuky sa syntetizujú, hra nepoužíva žiadne zvukové súbory.
-let ac, out, musicBus, noiseBuf, on = true, timer = 0, step = 0, nextT = 0, spinNode = null;
+let ac, out, musicBus, noiseBuf, on = true, timer = 0, step = 0, nextT = 0, spinNode = null, sus = null;
 const f = m => 440 * 2 ** ((m - 69) / 12);
 
 export function unlock() {
@@ -46,7 +46,13 @@ export const sfx = {
   spinEnd() { if (spinNode) { spinNode.g.gain.cancelScheduledValues(ac.currentTime); spinNode.g.gain.setTargetAtTime(0, ac.currentTime, .05); spinNode.n.stop(ac.currentTime + .3); spinNode = null; } },
   stop(r) { tone(43 + r, 0, .13, .3, 'sine', out, -9); noise(0, .05, .13, 2600); },
   radar(n) { tone(76 + n * 4, 0, .75, .24, 'sine'); tone(88 + n * 4, 0, .4, .09, 'sine'); tone(76 + n * 4, .16, .6, .08, 'sine'); },
-  suspense() { for (let i = 0; i < 12; i++) tone(57 + i, i * .13, .16, .09, 'sawtooth'); },
+  // Stupňujúce sa napätie na d sekúnd: stúpajúci tón, zrýchľujúci sa tlkot a pípanie radaru.
+  suspense(d = 3) {
+    if (!ac) return; duck(.08); sus = ac.createGain(); sus.connect(out);
+    tone(45, 0, d + .4, .09, 'sawtooth', sus, 19); tone(57, 0, d + .4, .05, 'triangle', sus, 19);
+    for (let t = 0, i = 0; t < d; i++) { const k = t / d, gap = .46 - .32 * k; tone(38, t, .16, .34, 'sine', sus, -10); tone(76 + Math.floor(k * 12), t + gap / 2, .12, .05 + .06 * k, 'sine', sus); if (i % 2) tone(64 + Math.floor(k * 12), t, .09, .05, 'square', sus); t += gap; }
+  },
+  suspenseEnd() { if (!sus) return; const s = sus; sus = null; s.gain.setTargetAtTime(0, ac.currentTime, .04); setTimeout(() => s.disconnect(), 400); duck(.5); },
   win(x) { const s = [72, 76, 79, 84, 88, 91, 96], n = x < 1 ? 3 : x < 5 ? 5 : 7; for (let i = 0; i < n; i++) { tone(s[i], i * .085, .32, .16); tone(s[i] + 12, i * .085, .18, .05, 'sine'); } },
   tick() { tone(96, 0, .04, .05, 'square'); },
   coin() { tone(95, 0, .07, .07, 'square'); tone(100, .06, .22, .07, 'square'); },

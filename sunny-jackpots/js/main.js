@@ -15,7 +15,7 @@ if (!E.BETS.includes(st.bet)) st.bet = 100;
 if (!Number.isSafeInteger(st.credit) || st.credit < 0) st.credit = START_CREDIT;
 if (!T[st.lang]) st.lang = 'en';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* nič */ } };
-let shownCredit = st.credit, busy = false, auto = false, cheat = null, inBonus = false, skip = null, tab = 0, scene, factI = 0, idle = 0;
+let shownCredit = st.credit, busy = false, auto = false, cheat = null, inBonus = false, skip = null, tab = 0, scene;
 const t = () => T[st.lang];
 
 const money = c => { const n = (c / 100).toLocaleString(st.lang === 'sk' ? 'sk-SK' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return st.lang === 'sk' ? `${n} €` : `€ ${n}`; };
@@ -45,17 +45,11 @@ function drawJackpots() {
 }
 
 // ---- texty a rozhranie ----
-function say(text, sec = 4.2, optional = false) {
-  const c = $('caption'), s = c.lastElementChild; s.textContent = text; idle = 0;
-  if (optional && c.classList.contains('flat') && s.scrollWidth > s.clientWidth) { c.classList.remove('on'); return; } // dlhá zaujímavosť sa do pruhu nezmestí
-  c.classList.add('on'); scene.a.talk = Math.min(sec - .6, 1 + text.length * .042); clearTimeout(say.h); say.h = setTimeout(() => c.classList.remove('on'), sec * 1000); 
-}
-const pick = a => a[Math.floor(Math.random() * a.length)];
 function message(win) { $('m1').textContent = win === undefined ? t().hint : `${t().win}: ${money(win)}`; $('msg').classList.toggle('win', win !== undefined); }
 function creditText() { $('m2').textContent = `${t().credits}: ${money(shownCredit)}`; }
 function texts() {
   const x = t(); root.lang = st.lang; $('menu').textContent = x.menu; $('lines').firstElementChild.textContent = x.lines; $('bet').querySelector('.lb').textContent = x.bet; $('bet').querySelector('.v').textContent = money(st.bet);
-  $('auto').firstElementChild.textContent = x.auto; $('start').lastElementChild.textContent = busy ? x.stop : x.start; $('demo').textContent = x.demo; $('lang').textContent = st.lang === 'sk' ? 'EN' : 'SK'; $('caption').firstElementChild.textContent = x.live;
+  $('auto').firstElementChild.textContent = x.auto; $('start').lastElementChild.textContent = busy ? x.stop : x.start; $('demo').textContent = x.demo; $('lang').textContent = st.lang === 'sk' ? 'EN' : 'SK';
   for (const [id, l] of [['less', x.less], ['more', x.more], ['snd', x.sound], ['turbo', x.turbo], ['full', x.full], ['lang', x.lang]]) { $(id).setAttribute('aria-label', l); $(id).title = l; }
   $('snd').setAttribute('aria-pressed', st.sound); $('turbo').setAttribute('aria-pressed', st.turbo); $('auto').setAttribute('aria-checked', auto); $('collect').textContent = x.collect; $('close').textContent = x.close;
   const lock = busy || inBonus, i = E.BETS.indexOf(st.bet); $('less').disabled = lock || !i; $('more').disabled = lock || i === E.BETS.length - 1; $('menu').disabled = $('lines').disabled = lock; $('start').disabled = inBonus; $('auto').disabled = inBonus; document.body.classList.toggle('spin', busy); creditText();
@@ -63,10 +57,7 @@ function texts() {
 function layout() {
   const W = innerWidth, H = innerHeight; root.style.setProperty('--k', Math.min(W / 1672, H / 941) + 'px');
   const L = scene.layout(W, H, $('bar').offsetHeight), S = L.S, px = (e, o) => Object.entries(o).forEach(([k, v]) => { e.style[k] = v + 'px'; }); scene.dpr = Math.min(devicePixelRatio || 1, 2);
-  root.style.setProperty('--s', S + 'px'); px($('logo'), { left: L.logo[0], top: L.logo[1], width: L.logo[2] }); // Na šírku idú hlášky do spodného pruhu namiesto textu o deme, aby nikdy neprekryli valce.
-  const cap = $('caption'); cap.classList.toggle('flat', !L.port);
-  if (L.port) { px(cap, { left: L.capt[0], bottom: H - L.capt[1] - L.capt[3], minHeight: L.capt[3], maxWidth: L.capt[2] }); cap.style.width = cap.style.height = ''; }
-  else { const q = $('demo').getBoundingClientRect(); px(cap, { left: q.left, bottom: 0, width: q.width, maxWidth: q.width, height: $('strip').offsetHeight, minHeight: 0 }); }
+  root.style.setProperty('--s', S + 'px'); px($('logo'), { left: L.logo[0], top: L.logo[1], width: L.logo[2] });
   const [x, y] = scene.cell(2, 1); px($('pop'), { left: x, top: y }); $('pop').style.fontSize = (L.port ? 120 : 112) * S + 'px';
   const pw = L.cw * 4.9, ph = L.ch * 3.02; px($('picks'), { left: x - pw / 2, top: y - ph / 2, width: pw, height: ph }); $('picks').style.setProperty('--d', Math.min(pw / 4, ph / 3) * .97 + 'px'); const lit = [...document.querySelectorAll('.jp')].map(j => [j.className, j.querySelectorAll('.on').length]);
   drawJackpots(); document.querySelectorAll('.jp').forEach((j, i) => { if (lit[i]) { j.className = lit[i][0]; lamps(i, lit[i][1]); } });
@@ -81,16 +72,16 @@ const pause = ms => new Promise(done => { const h = setTimeout(() => { skip = nu
 // ---- točenie ----
 async function play() {
   if (busy || inBonus) return;
-  if (st.credit < st.bet) { auto = false; texts(); say(t().broke, 5); return; }
+  if (st.credit < st.bet) { auto = false; texts(); $('m1').textContent = t().broke; $('msg').classList.add('win'); return; }
   busy = true; clearInterval(cycle); $('pop').classList.remove('on'); st.credit -= st.bet; shownCredit = st.credit; const res = E.spin(st.bet, cheat); cheat = null;
   // Výsledok je známy hneď, preto sa výhra uloží skôr, než sa prehrá animácia.
   const before = st.credit; st.credit += res.total + (res.jackpot ? res.jackpot.amount : 0); save(); message(); texts(); sfx.spin();
-  const two = [0, 2].every(r => res.grid[r].includes(E.RADAR)), q = st.turbo, times = [0, 1, 2, 3, 4].map(r => q ? .2 + r * .07 : .55 + r * .24); if (two) times[4] += q ? .9 : 1.7;
+  const two = [0, 2].every(r => res.grid[r].includes(E.RADAR)), q = st.turbo, times = [0, 1, 2, 3, 4].map(r => q ? .2 + r * .07 : .55 + r * .24); if (two) times[4] += q ? 1 : 2.5;
   let radars = 0;
-  await scene.spin(res.stops, times, r => {
+  await scene.spin(res.stops, times, two, r => {
     sfx.stop(r); if (res.grid[r].includes(E.RADAR)) sfx.radar(radars++);
-    if (r === 3 && two && scene.reels[4].mode === 'run') { scene.hot = 4; sfx.suspense(); say(t().radarTwo, 2.4); }
-    if (r === 4) { scene.hot = -1; sfx.spinEnd(); }
+    if (r === 3 && two && scene.reels[4].mode === 'run') { scene.hot = 4; const d = scene.reels[4].at - scene.t + scene.teaseLand; sfx.suspense(d); scene.a.lift = d; }
+    if (r === 4) { if (scene.hot === 4) { sfx.suspenseEnd(); if (res.bonus) scene.radarHit(res.radars); } scene.hot = -1; sfx.spinEnd(); }
   });
   if (res.total) await presentWins(res, before);
   if (res.jackpot) await jackpotGame(res, before + res.total);
@@ -100,8 +91,7 @@ async function play() {
 let cycle = 0;
 async function presentWins(res, before) {
   const x = res.total / st.bet, best = E.bestWin(res.wins); scene.show(res.wins); scene.weather(best.sym, x >= 10 ? 4 : 2.3); scene.a.lift = 2.2;
-  if (x >= 2 || Math.random() < .3) say(pick([t().on[best.sym]]), 3.4);
-  if (x >= 10) { sfx.win(9); await pause(900); say(t().bigSay, 5); await celebrate(t().big[x >= 50 ? 2 : x >= 25 ? 1 : 0], res.total, x >= 50 ? 5200 : x >= 25 ? 4000 : 2800, x >= 25 ? 60 : 32); shownCredit = before + res.total; message(res.total); creditText(); }
+  if (x >= 10) { sfx.win(9); await pause(900); await celebrate(t().big[x >= 50 ? 2 : x >= 25 ? 1 : 0], res.total, x >= 50 ? 5200 : x >= 25 ? 4000 : 2800, x >= 25 ? 60 : 32); shownCredit = before + res.total; message(res.total); creditText(); }
   else { sfx.win(x); const p = $('pop'); if (x >= 1) { p.className = 'goldt on'; } await countUp(0, res.total, st.turbo ? 250 : Math.min(1300, 350 + x * 160), v => { message(v); p.textContent = money(v); shownCredit = before + v; creditText(); }); if (x >= 5) coins(.6, 30); await pause(auto || x < 1 ? 450 : 700); setTimeout(() => p.classList.remove('on'), 600); }
   if (res.wins.length > 1 && !res.jackpot) { let i = 0; cycle = setInterval(() => { scene.show([res.wins[i++ % res.wins.length]]); }, 1300); }
 }
@@ -121,12 +111,12 @@ function announce(bet) {
 }
 async function jackpotGame(res, before) {
   const { tier, order, amount } = res.jackpot, grid = $('picks'); auto = false; inBonus = true; texts(); clearInterval(cycle); $('pop').classList.remove('on');
-  scene.showCells(res.radars); scene.a.lift = 3; say(t().bonus, 3.5); sfx.bonus(); await wait(1500); await announce(res.bet); scene.show(null); scene.bonus = true; bonusMusic(true); document.body.classList.add('bonus'); $('m1').textContent = t().pick; $('msg').classList.add('win'); say(t().pick, 6);
+  scene.showCells(res.radars); scene.a.lift = 3; sfx.bonus(); await wait(1500); await announce(res.bet); scene.show(null); scene.bonus = true; bonusMusic(true); document.body.classList.add('bonus'); $('m1').textContent = t().pick; $('msg').classList.add('win');
   const cnt = [0, 0, 0, 0]; let n = 0;
   const tiles = order.map((_, i) => { const b = el('button', 'pk'); b.style.animationDelay = i * 45 + 'ms'; b.style.setProperty('--w', -i * .37 + 's'); b.setAttribute('aria-label', `${t().cell} ${i + 1}`); b.append(el('span', 'c'), el('span', 'f')); return b; }); grid.replaceChildren(...tiles); grid.hidden = false;
   const open = (b, k) => { b.lastElementChild.innerHTML = plaque(150, 118, k, t().j[k], whole(E.JACKPOTS[k].mult * res.bet), false); b.classList.add('open'); b.dataset.k = k; b.disabled = true; b.setAttribute('aria-label', t().j[k]); };
   await new Promise(done => tiles.forEach(b => { b.onclick = () => { if (b.disabled || cnt[tier] === 3) return; const k = order[n++]; open(b, k); lamps(k, ++cnt[k]); sfx.reveal(3 - k); { const q = b.getBoundingClientRect(); scene.burst(q.x + q.width / 2, q.y + q.height / 2, SPARK[k], 18 + (3 - k) * 8); } scene.a.lift = .8; if (cnt[k] === 2) sfx.radar(1); if (cnt[k] === 3) done(); }; }));
-  await wait(550); tiles.forEach(b => { if (+b.dataset.k === tier) b.classList.add('hit'); }); document.querySelectorAll('.jp').forEach((j, i) => j.classList.add(i === tier ? 'hot' : 'off')); sfx.win(9); say(t().jackSay[tier < 2 ? 0 : 1], 6);
+  await wait(550); tiles.forEach(b => { if (+b.dataset.k === tier) b.classList.add('hit'); }); document.querySelectorAll('.jp').forEach((j, i) => j.classList.add(i === tier ? 'hot' : 'off')); sfx.win(9);
   await wait(900); for (const b of tiles) if (!b.disabled) { b.classList.add('rest'); open(b, order[n++]); } await wait(1300);
   await celebrate(`${t().j[tier]} ${t().jwon}`, amount, [8000, 6000, 4200, 3000][tier], [90, 75, 50, 35][tier]);
   scene.bonus = false; bonusMusic(false); document.body.classList.remove('bonus'); grid.hidden = true; grid.replaceChildren(); document.querySelectorAll('.jp').forEach((j, i) => { j.className = 'jp'; lamps(i, 0); }); inBonus = false; shownCredit = before + amount; message(res.total + amount); creditText();
@@ -165,7 +155,7 @@ function bind() {
   on('start', press); on('menu', () => { auto = false; panel(); texts(); }); on('lines', () => { auto = false; panel(1); texts(); }); on('close', () => $('panel').close());
   const bet = d => { st.bet = E.BETS[E.BETS.indexOf(st.bet) + d] || st.bet; save(); texts(); drawJackpots(); }; on('less', () => bet(-1)); on('more', () => bet(1));
   on('auto', () => { auto = !auto; texts(); if (auto && !busy) play(); }); on('snd', () => { st.sound = !st.sound; setSound(st.sound); save(); texts(); }); on('turbo', () => { st.turbo = !st.turbo; save(); texts(); });
-  on('lang', () => { st.lang = st.lang === 'sk' ? 'en' : 'sk'; save(); texts(); if (!inBonus) { message(); layout(); } say(t().hello[1]); });
+  on('lang', () => { st.lang = st.lang === 'sk' ? 'en' : 'sk'; save(); texts(); if (!inBonus) { message(); layout(); } });
   const fs = root.requestFullscreen; if (!fs || !document.fullscreenEnabled) $('full').hidden = true; on('full', () => { (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}); });
   $('big').addEventListener('click', e => { if (e.target.id !== 'collect' && skip) skip(); });
   addEventListener('keydown', e => { if (e.repeat || $('panel').open || (e.code !== 'Space' && e.code !== 'Enter')) return; if (e.target.closest('button') && (e.code === 'Enter' || inBonus || e.target.id === 'collect')) return; if (!$('won').hidden) { e.preventDefault(); $('go').click(); return; } e.preventDefault(); unlock(); if (!inBonus) press(); else if (skip) skip(); });
@@ -178,8 +168,8 @@ async function boot() {
   try { scene = new Scene($('stage')); } catch (e) { if (e.message !== 'webgl2') console.error(e); $('loading').textContent = t().nogl; return; }
   await scene.load(p => { $('loading').querySelector('i').style.width = p * 100 + '%'; }); await Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 20px Fira`, 'Aačž'))).catch(() => {});
   setSound(st.sound); message(); texts(); layout(); bind(); scene.setGrid([0, 0, 0, 0, 0].map((_, r) => { for (;;) { const s = E.randInt(E.STRIPS[r].length); if (r % 2 || [0, 1, 2].some(y => E.STRIPS[r][(s + y) % E.STRIPS[r].length] === E.RADAR) === (r < 4)) return s; } }));
-  scene.run(dt => { idle += dt; if (idle > 14 && !busy && !inBonus && !$('panel').open) say(t().facts[factI++ % t().facts.length], 7, true); });
-  $('loading').classList.add('done'); setTimeout(() => { $('loading').remove(); say(t().hello[0], 5.5); }, 500);
+  scene.run();
+  $('loading').classList.add('done'); setTimeout(() => { $('loading').remove(); }, 500);
 }
 if (new URLSearchParams(location.search).has('test')) globalThis.__game = { st, E, get scene() { return scene; }, play, force: () => { cheat = { tier: null }; }, cheat: c => { cheat = c; }, get busy() { return busy; }, get inBonus() { return inBonus; } };
 boot();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sunny with a Chance of Jackpots</title>
-<meta name="claude:search" content="A playable 5x3 video slot demo set in a TV weather studio. Spin weather symbols over a glowing map of Europe, let the Doppler radar open a pick game for Grand, Major, Minor and Mini jackpots, and follow a presenter who comments on the results. Blue studio look with gold details, virtual credits only.">
+<meta name="claude:search" content="A playable 5x3 video slot demo set in a TV weather studio. Spin weather symbols over a glowing map of Europe, let the Doppler radar open a pick game for Grand, Major, Minor and Mini jackpots, all hosted by an animated presenter. Blue studio look with gold details, virtual credits only.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#03143f">
 <link rel="icon" href="assets/sym-sun.webp">
@@ -15,7 +15,6 @@
 <div id="jackpots"></div>
 <img id="logo" src="assets/logo.webp" alt="Sunny with a Chance of Jackpots">
 <div id="picks" hidden></div>
-<div id="caption" role="status"><b></b><span></span></div>
 <div id="pop" aria-hidden="true"></div>
 <div id="won" role="dialog" aria-modal="true" aria-labelledby="wont" hidden><div class="card">
   <div class="radars" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -28,7 +27,7 @@
     <button id="menu" class="btn y"></button>
     <button id="lines" class="btn w"><span class="lb"></span><span class="v">20</span></button>
     <div id="bet" class="btn y"><button id="less">−</button><div><span class="lb"></span><span class="v"></span></div><button id="more">+</button></div>
-    <div id="msg" class="btn w"><span id="m1"></span><span id="m2"></span></div>
+    <div id="msg" class="btn w" role="status"><span id="m1"></span><span id="m2"></span></div>
     <button id="auto" class="btn y" role="switch" aria-checked="false"><span></span><i></i></button>
     <button id="start" class="btn g"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 21a17.5 17.5 0 0 1 31-8.5M41 27a17.5 17.5 0 0 1-31 8.5"/><path class="h" d="M42 5v13H29zM6 43V30h13z"/></svg><span></span></button>
   </div>
