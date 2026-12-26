@@ -1,5 +1,5 @@
 import * as E from './engine.js';
-import { Scene } from './scene.js';
+import { Scene, asset } from './scene.js';
 import { T } from './i18n.js';
 import { sfx, unlock, setSound, duck, bonusMusic } from './audio.js';
 import { coins, stopCoins } from './coins.js';
@@ -123,7 +123,7 @@ async function jackpotGame(res, before) {
 }
 
 // ---- menu ----
-const pic = s => `<span class="pic"><img src="assets/sym-${E.SYMBOLS[s]}.webp" alt="">${s ? '' : '<img class="wl" src="assets/wild.webp" alt="WILD">'}</span>`;
+const pic = s => `<span class="pic"><img src="${asset(`sym-${E.SYMBOLS[s]}.webp`)}" alt="">${s ? '' : `<img class="wl" src="${asset('wild.webp')}" alt="WILD">`}</span>`;
 function panel(i = tab) {
   tab = i; const x = t(), b = $('body'), nav = $('panel').querySelector('nav'); $('panel').setAttribute('aria-label', x.menu);
   nav.replaceChildren(...x.tabs.map((n, k) => { const q = el('button', '', n); q.setAttribute('role', 'tab'); q.setAttribute('aria-selected', k === i); q.onclick = () => { sfx.click(); panel(k); }; return q; }));
@@ -166,10 +166,10 @@ function bind() {
 
 async function boot() {
   try { scene = new Scene($('stage')); } catch (e) { if (e.message !== 'webgl2') console.error(e); $('loading').textContent = t().nogl; return; }
-  await scene.load(p => { $('loading').querySelector('i').style.width = p * 100 + '%'; }); await Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 20px Fira`, 'Aačž'))).catch(() => {});
+  await scene.load(p => { $('loading').querySelector('i').style.width = p * 100 + '%'; }); await Promise.race([Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 20px Fira`, 'Aačž'))).catch(() => {}), wait(4000)]);
   setSound(st.sound); message(); texts(); layout(); bind(); scene.setGrid([0, 0, 0, 0, 0].map((_, r) => { for (;;) { const s = E.randInt(E.STRIPS[r].length); if (r % 2 || [0, 1, 2].some(y => E.STRIPS[r][(s + y) % E.STRIPS[r].length] === E.RADAR) === (r < 4)) return s; } }));
   scene.run();
   $('loading').classList.add('done'); setTimeout(() => { $('loading').remove(); }, 500);
 }
 if (new URLSearchParams(location.search).has('test')) globalThis.__game = { st, E, get scene() { return scene; }, play, force: () => { cheat = { tier: null }; }, cheat: c => { cheat = c; }, get busy() { return busy; }, get inBonus() { return inBonus; } };
-boot();
+boot().catch(e => { console.error(e); globalThis.loadFailed?.(String(e.message || e)); });

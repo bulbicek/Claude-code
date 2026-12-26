@@ -7,6 +7,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t), rnd = (a, b) => a + Math.random() * (b - a);
 const GOLD = [1, .78, .28];
+// V jednosúborovej verzii (tools/build.mjs) sú obrázky vložené priamo v stránke.
+export const asset = n => globalThis.SUNNY_ASSETS?.[n] ?? `assets/${n}`;
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 
 export class Scene {
@@ -19,7 +21,7 @@ export class Scene {
   }
   async load(progress) {
     const names = ['studio-land', 'studio-port', 'symbols', 'symbols-blur', 'symbols-glow', 'anchor', 'wild']; let n = 0;
-    const im = await Promise.all(names.map(k => load(`assets/${k}.webp`).then(i => (progress(++n / names.length), i))));
+    const im = await Promise.all(names.map(k => load(asset(`${k}.webp`)).then(i => (progress(++n / names.length), i))));
     const T = im.map(i => this.gl.texture(i)); [this.land, this.port, this.sym, this.blur, this.glow, this.anc, this.wild] = T; this.tfx = this.gl.texture(fxAtlas());
   }
   // ---- rozloženie ----
@@ -173,7 +175,7 @@ export class Scene {
   drawBg(y0 = 0) {
     const L = this.L, T = L.port ? this.port : this.land, [x, y, k] = L.bg, top = Math.max(y0, y), sy = (top - y) / k, sh = Math.min(T.h - sy, (L.A - top) / k + 2);
     const G = this.gl, n = this.storm; G.flush();
-    if (n > 0) { const c = this.cell(2, 1), d = this.dpr, R = Math.hypot(L.W, L.H) * 1.15; G.wave = [c[0] * d, (L.H - c[1]) * d, Math.max(.01, ease(n) * R * d), R * .12 * d]; }
+    if (n > 0) { const c = this.cell(2, 1), d = this.res, R = Math.hypot(L.W, L.H) * 1.15; G.wave = [c[0] * d, (L.H - c[1]) * d, Math.max(.01, ease(n) * R * d), R * .12 * d]; }
     G.quad(T, 0, sy, T.w, sh, x + T.w * k / 2, top + sh * k / 2, T.w * k, sh * k); G.flush(); G.wave = null;
   }
   ambient() {
@@ -202,7 +204,7 @@ export class Scene {
   frame(dt) {
     const G = this.gl, L = this.L; this.t += dt; this.updateReels(dt); this.updateAnchor(dt);
     this.dim = mix(this.dim, this.shown ? 1 : 0, 1 - Math.exp(-dt * 10)); this.tz = clamp(this.tz + (this.hot >= 0 ? dt / .45 : -dt / .3)); this.hide = clamp(this.hide + (this.bonus ? dt : -dt) * 2.6); this.storm = clamp(this.storm + (this.bonus ? dt : -dt) / 1.1);
-    G.begin(L.W, L.H, this.dpr); this.drawBg(); this.ambient();
+    const res = this.res = this.dpr * (this.quality || 1); G.begin(L.W, L.H, res); this.drawBg(); this.ambient();
     if (L.port) {
       this.e('dot', L.anc[0] + L.anc[2] * .6, L.anc[1] + L.anc[3] * .3, L.anc[2] * 1.5, L.anc[2] * 1.5, .22, 0, 1, [.4, .75, 1]);
       G.anchor(this.anc, ...L.anc, this.a); this.drawBg(L.top); const S = L.S, y = L.top;
@@ -211,6 +213,13 @@ export class Scene {
     this.drawStorm(dt); this.drawReels(); this.drawWeather(dt); this.drawParts(dt); if (!L.port) G.anchor(this.anc, ...L.anc, this.a); G.flush();
   }
   run() {
-    let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    // Na slabšom telefóne sa po chvíli zníži rozlíšenie scény, aby hra zostala plynulá.
+    let last = performance.now(), n = 0, sum = 0; this.quality = 1;
+    const loop = now => {
+      const ms = now - last; last = now; if (ms < 400) { sum += ms; n++; }
+      if (n === 45) { if (sum / n > 30 && this.dpr * this.quality > .8) this.quality *= .75; n = sum = 0; }
+      this.frame(Math.min(.1, ms / 1000)); requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
   }
 }

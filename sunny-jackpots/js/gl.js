@@ -29,7 +29,7 @@ void lid(inout vec4 c, vec2 P, vec2 e, float tilt, float w, float up, float lo, 
     vec4 skin=S(rot(e+vec2(q.x, top-3.-5.*(1.-f)),e,-tilt));
     float lash=smoothstep(edge-3.4,edge-.6,q.y);
     vec3 k=mix(skin.rgb*(.97-.1*f), vec3(.07,.035,.03), lash);
-    c.rgb=mix(c.rgb,k*c.a,smoothstep(0.,.12,b)*smoothstep(1.,.9,abs(x))*(1.-smoothstep(edge,edge+1.5,q.y)));
+    c.rgb=mix(c.rgb,k*c.a,smoothstep(0.,.12,b)*(1.-smoothstep(.9,1.,abs(x)))*(1.-smoothstep(edge,edge+1.5,q.y)));
   }
 }
 void main(){

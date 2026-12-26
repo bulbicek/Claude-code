@@ -41,8 +41,16 @@
 </footer>
 <dialog id="panel"><nav role="tablist"></nav><div id="body" tabindex="0"></div><button id="close" class="btn y"></button></dialog>
 <canvas id="coins" aria-hidden="true"></canvas>
-<div id="loading"><img src="assets/logo.webp" alt=""><div><i></i></div></div>
+<div id="loading"><img src="assets/logo.webp" alt=""><div><i></i></div><p hidden></p></div>
+<script>
+// Ak sa hra nenačíta, namiesto prázdneho pruhu ukáže dôvod.
+function loadFailed(why) {
+  const p = document.querySelector('#loading p'); if (!p) return;
+  p.hidden = false; p.textContent = 'Hru sa nepodarilo načítať / The game could not load. ' + (location.protocol === 'file:' ? 'Otvor súbor sunny-jackpots.html, v ktorom je celá hra. / Open sunny-jackpots.html instead, it holds the whole game.' : why || '');
+}
+setTimeout(() => loadFailed('Pomalé pripojenie, skús obnoviť stránku. / Slow connection, try reloading.'), 25000);
+</script>
 <noscript>JavaScript is required.</noscript>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="loadFailed()"></script>
 </body>
 </html>

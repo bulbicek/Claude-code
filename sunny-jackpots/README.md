@@ -1,13 +1,15 @@
 # Sunny with a Chance of Jackpots
 
-Online automat 5×3 v štúdiu televíznej predpovede počasia. Beží priamo v prehliadači, bez buildu a bez externých knižníc. Hrá sa **len o virtuálne kredity**.
+Online automat 5×3 v štúdiu televíznej predpovede počasia. Beží priamo v prehliadači, bez externých knižníc. Hrá sa **len o virtuálne kredity**.
 
 ![Ukážka](docs/screenshot.jpg)
 ![Čakanie na tretí radar](docs/tease.jpg)
 
 ## Spustenie
 
-Hra používa ES moduly, preto potrebuje jednoduchý webový server:
+**Najjednoduchšie:** `dist/sunny-jackpots.html` je celá hra v jednom súbore (asi 2 MB). Funguje bez servera aj bez internetu, stačí ju otvoriť v prehliadači. Po zmene zdrojov ju obnoví `node tools/build.mjs`.
+
+Pri vývoji sa `index.html` načítava cez ES moduly, preto potrebuje jednoduchý webový server:
 
 ```
 cd sunny-jackpots && python3 -m http.server 8000

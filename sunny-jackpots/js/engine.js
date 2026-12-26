@@ -2,8 +2,10 @@
 // Všetky sumy sú v centoch. Výhry v tabuľke sú násobky CELKOVEJ stávky.
 
 export const SYMBOLS = ['sun', 'storm', 'partly', 'sunfog', 'rain', 'snow', 'cloudy', 'fog', 'radar'];
-export const WILD = 0, RADAR = 8;
-export const REELS = 5, ROWS = 3;
+export const WILD = 0;
+export const RADAR = 8;
+export const REELS = 5;
+export const ROWS = 3;
 
 export const PAYS = [ // [3x, 4x, 5x]
   [5, 25, 250],   // sun (wild)
@@ -144,4 +146,5 @@ export function spin(bet, cheat = null) {
 }
 
 // Presné hodnoty vypočítané z pásov a tabuľky výhier; overuje ich tools/rtp.mjs.
-export const RTP = 0.957, BONUS_ODDS = 178;
+export const RTP = 0.957;
+export const BONUS_ODDS = 178;
