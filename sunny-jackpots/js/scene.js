@@ -180,7 +180,7 @@ export class Scene {
   }
   ambient() {
     const L = this.L, S = L.S, w = L.port ? L.W : L.W * .83, m = calm ? .2 : 1;
-    for (const p of this.wind) { p.x += .00055 * p.s * m; if (p.x > 1.05) { p.x = -.05; p.y = Math.random(); } const y = p.y + .05 * Math.sin(p.x * 7 + p.y * 9), an = Math.atan2(.35 * Math.cos(p.x * 7 + p.y * 9) * L.floor, w); this.e('line', p.x * w, y * L.floor, 3 * S, 80 * S * p.s, .2 * Math.sin(clamp(p.x) * Math.PI), an - Math.PI / 2, 1, [.55, .85, 1]); }
+    for (const p of this.wind) { p.x += .00055 * p.s * m; if (p.x > 1.05) { p.x = -.05; p.y = Math.random(); } const y = p.y + .05 * Math.sin(p.x * 7 + p.y * 9), an = Math.atan2(.35 * Math.cos(p.x * 7 + p.y * 9) * L.floor, w); this.e('line', p.x * w, y * L.floor, 3 * S, 80 * S * p.s, .13 * Math.sin(clamp(p.x) * Math.PI), an - Math.PI / 2, 1, [.55, .85, 1]); }
     [[.018, 1], [.984, -1]].forEach(([x, d], i) => { const q = d * (.42 + .07 * Math.sin(this.t * .4 + i * 2) * m), l = L.floor * 1.25; this.e('drop', L.W * x - Math.sin(-q) * l / 2, L.floor * .04 + Math.cos(q) * l / 2, L.W * .16, l, .1, Math.PI - q, 1, [.6, .82, 1]); });
     for (let i = 0; i < 9; i++) this.e('dot', L.W * ((i * .127 + .06) % 1), L.floor + 10 * S, 190 * S, 26 * S, .18 + .14 * Math.sin(this.t * .8 + i * 2.1), 0, 1, i % 3 ? [.3, .7, 1] : [1, .75, .4]);
   }
