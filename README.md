@@ -3,11 +3,12 @@
 Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkových textúr).
 
 ## Obsah
-- `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.3). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
+- `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.4). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
 - `build/index-web.html` – hotová, samostatná webová verzia (Three.js vložená, dá sa otvoriť priamo v prehliadači).
 - `build/build.py`, `build/prefix.html`, `build/three.min.js`, `build/three-post.js` (bloom) – zostavenie webovej verzie.
-- `apk/` – Android APK 2.3 (versionCode 26) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
+- `apk/` – Android APK 2.4 (versionCode 27) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
 - `zalohy/` – staršie verzie a medzistavy:
+  - `rit-2.3.html` – posledná verzia s plochou oblohou
   - `rit-2.2.1.html` – posledná verzia so starými mapami
   - `rit-2.1.2.html` – posledná verzia pred novým balansom
   - `rit-1.9.html`, `rit-1.8.html`
@@ -21,6 +22,7 @@ Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkový
   - `rit-versus-panelaky-1.2-stabilna.html`, `rit-textury-v1.html`
 
 ## Verzie
+- **2.4** – nové 3D mraky, ktoré stoja v priestore okolo sídliska a pod ním (pri prechádzke nad hlavou); slnko, mesiac a hviezdy majú pevné smery podľa tieňov; obloha sleduje otáčanie, náklon aj pohľad hrdinu bez sekania.
 - **2.3** – realistické sídliská: dve križujúce sa cesty, vnútroblok, rady panelákov, občianske centrum s námestím a park; chodníky ku každému vchodu, priechody, parkoviská, ihriská, lampy a stromoradia podľa pravidiel; rovný terén; autá si na križovatke dávajú prednosť; Riť obchádza paneláky. `testy/mapy.js` kontroluje mapy.
 - **2.2.1** – výpadok prúdu prichádza len v noci, cez deň už nestmavne.
 - **2.2** – nový balans od päťročnice VI (plán ×8,2, zdravie nepriateľov ×3, útok ×2,72, skúsenosti ×2,55), silnejšie náradie a bunda, skok hodnoty bonu každých 5 úrovní, viac vyznamenaní, oprava prenosu príjmu cez rekonštrukciu. Obyvatelia sa levelom nezväčšujú. Zaoblené postavy a autá, okrúhle mince, tiene oblakov, opravená čierna tráva. Kresliacich volaní 405 → 101. `testy/balans.js` je simulátor ekonomiky.
