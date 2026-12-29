@@ -76,7 +76,8 @@ canvas{display:block;touch-action:none}
 #toast small{display:block;font:500 11.5px/1.3 var(--f-body);letter-spacing:0;text-transform:none;margin-top:2px}
 .logo{position:absolute;left:max(8px, env(safe-area-inset-left,0px));bottom:50px;pointer-events:none;box-shadow:var(--drop)}
 .logo svg{display:block}
-@media (max-width:360px){.logo svg{width:80px;height:80px}}
+.logo svg{width:68px;height:68px}
+@media (max-width:360px){.logo svg{width:60px;height:60px}}
 
 /* ---- the concrete ground floor ---- */
 #panel{flex:0 0 auto;height:min(41%,390px);display:flex;flex-direction:column;position:relative;border-top:2px solid var(--line);background-color:var(--concrete);
@@ -231,7 +232,7 @@ h4 span{font:700 12px/1 var(--f-sign);letter-spacing:.04em;color:#062826;backgro
 .log li span{position:absolute;left:-44px;width:32px;text-align:right;font:700 12px/24px var(--f-sign);color:var(--red)}
 .foot{margin-top:12px;font-size:11.5px;color:#fff}
 .foot span{display:block;background:var(--ink);padding:7px 9px}
-@media (min-width:900px){#panel{height:min(42%,430px)}.logo svg{width:128px;height:128px}}
+@media (min-width:900px){#panel{height:min(42%,430px)}.logo svg{width:108px;height:108px}}
 @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
 </style>
 
@@ -667,6 +668,9 @@ const SFX={
     g.gain.setValueAtTime(.0001,tt);g.gain.linearRampToValueAtTime(.13,tt+.015);g.gain.setValueAtTime(.13,tt+l-.03);g.gain.linearRampToValueAtTime(.0001,tt+l);route(g,AU.sfxBus,.25,0,px)})},
   whoosh(px){if(!okSfx('whoosh',.3))return;const c=AU.ctx,t=(c.currentTime+.05),g=c.createGain(),n=noiseSrc(t,t+.8),bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=2;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(3500,t+.5);n.connect(bp);bp.connect(g);
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.3,t+.3);g.gain.exponentialRampToValueAtTime(.0001,t+.65);route(g,AU.sfxBus,.3,0,px)},
+  // a dry crackle of three clicks, quiet: several electricians can work at once
+  spark(px){if(!okSfx('spark',.12))return;const c=AU.ctx,t=c.currentTime+.04;for(let i=0;i<4;i++){const tt=t+i*.038+Math.random()*.02,g=c.createGain(),n=noiseSrc(tt,tt+.05),bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600+Math.random()*3200;bp.Q.value=2.2;n.connect(bp);bp.connect(g);
+    g.gain.setValueAtTime(.0001,tt);g.gain.linearRampToValueAtTime(.17-.03*i,tt+.003);g.gain.exponentialRampToValueAtTime(.0001,tt+.04);route(g,AU.sfxBus,.08,0,px)}},
   arc(){if(!okSfx('arc',.05))return;const c=AU.ctx,t=(c.currentTime+.05),g=c.createGain(),n=noiseSrc(t,t+.15),bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=3800+Math.random()*1500;bp.Q.value=3;n.connect(bp);bp.connect(g);
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.3,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.1);route(g,AU.sfxBus,.2,0,(Math.random()-.5)*.6)},
   chirp(px){if(!okSfx('chirp',.35))return;const c=AU.ctx,t0=(c.currentTime+.05),n=2+((Math.random()*3)|0);
@@ -1374,8 +1378,8 @@ function emitModel(D,DA,wx,wy,wz,hd,S_,parts,opt){
 /* ---- Riť: smooth round cheeks ---- */
 // Riť body after the user's sketch: round from the side, a wide peanut from the back,
 // and a cleft only on the front, running from mid-height down and under the bottom
-function buttGeo(){
-  const g=new THREE.SphereGeometry(1,88,44),P_=g.attributes.position,C_=new Float32Array(P_.count*3);
+function buttGeo(nw,nh){
+  const g=new THREE.SphereGeometry(1,nw||88,nh||44),P_=g.attributes.position,C_=new Float32Array(P_.count*3);
   const sst=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
   for(let k=0;k<P_.count;k++){const nx=P_.getX(k),ny=P_.getY(k),nz=P_.getZ(k);
     // union of two cheek spheres (smoothly blended), then a cleft that widens downwards on the front
@@ -1387,20 +1391,21 @@ function buttGeo(){
     const sh=(1-.5*Math.exp(-((nz/(wd*.6))**2))*f)*(.88+.12*(ny+1)/2);
     C_[k*3]=.95*sh;C_[k*3+1]=.64*sh;C_[k*3+2]=.53*sh}
   g.setAttribute('color',new THREE.BufferAttribute(C_,3));g.computeVertexNormals();return g}
-let BUTTGEO=null;
-function mkRit(){
+let BUTTGEO=null,MINIGEO=null;const GMINI=[];
+function mkRit(mini){
   const g=new THREE.Group();
   const skin=new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:22,specular:0x2e1a12,emissive:0x000000});
   const dark=new THREE.MeshLambertMaterial({color:0x2a1210}),white=new THREE.MeshPhongMaterial({color:0xffffff,shininess:80}),blush=new THREE.MeshLambertMaterial({color:0xff7f96});
   const low=new THREE.SphereGeometry(1,16,12);
   if(!BUTTGEO)BUTTGEO=buttGeo();
-  const body=new THREE.Mesh(BUTTGEO,skin);body.position.set(0,.45,0);body.castShadow=true;body.receiveShadow=true;g.add(body);
+  if(mini&&!MINIGEO)MINIGEO=buttGeo(40,22);
+  const body=new THREE.Mesh(mini?MINIGEO:BUTTGEO,skin);body.position.set(0,.45,0);body.castShadow=true;body.receiveShadow=true;g.add(body);
   const add=(geo,mat,sc,pos)=>{const m=new THREE.Mesh(geo,mat);m.scale.set(...sc);m.position.set(...pos);g.add(m);return m};
   // no face: just the bare shape
   g.userData={body,skin};GLS.add(g);return g}
-function updRit(g,e,corpse){
+function updRit(g,e,corpse,size){
   const u=g.userData,t=elapsed;g.visible=true;
-  const S_=1.25*ritScale();g.position.set(e.x,e.z,e.y);g.rotation.set(0,-(e.hd||0),0);
+  const S_=size||1.25*ritScale();g.position.set(e.x,e.z,e.y);g.rotation.set(0,-(e.hd||0),0);
   let sq=[1,1,1];if(corpse){const k=Math.min(1,corpse.t/.6);sq=[1+k*.3,1-k*.8,1+k*.3]}
   else if(e.sqT>0){const k=e.sqT/.25;sq=[1+.18*k,1-.28*k,1+.18*k]}else if(!e.gr){const k=clamp(e.vz/6,-1,1);sq=[1-.08*k,1+.14*k,1-.08*k]}else if(e.fartPose>0)sq=[1.06,.95,1.06];
   g.scale.set(S_*sq[0],S_*sq[1],S_*sq[2]);
@@ -1476,15 +1481,16 @@ function boomAdd(b){const k=boomI;boomI=(boomI+1)%BOOMN;BOOMP[k]=b;GBOOM.setColo
 function splatAdd(x,y,g,s){const k=splatI;splatI=(splatI+1)%SPLATN;SPLATS[k]={x,y,g,s,t:0,ry:rnd()*TAU,sx:.7+rnd()*.6};
   GSPLAT.setColorAt(k,new THREE.Color(...BLOODC[(rnd()*BLOODC.length)|0].map(v=>v*.72)));GSPLAT.instanceColor.needsUpdate=true}
 function bloodDrop(x,y,z,dx,dy,dz,sp){boomAdd({x,y,z,vx:dx*sp,vy:dy*sp,vz:dz*sp,r:.018+rnd()*.03,t:0,life:3,c:BLOODC[(rnd()*BLOODC.length)|0],blood:true})}
-function glBoom(x,y,z){
+function glBoom(x,y,z,q){q=q||1; // q<1: a small one
+
   if(!GBOOM)boomInit();
   const cols=[[.95,.66,.55],[.98,.74,.62],[.9,.58,.5],[1,.5,.62],[1,.85,.8],[.85,.48,.42]];
-  for(let k=0;k<320;k++){const a=rnd()*TAU,el=rnd()*1.2-.15,sp=1+rnd()*3,R_=.75*Math.cbrt(rnd());
+  for(let k=0;k<320*q*q*1.4;k++){const a=rnd()*TAU,el=rnd()*1.2-.15,sp=(1+rnd()*3)*(q<1?.6:1),R_=.75*q*Math.cbrt(rnd());
     const dx=Math.cos(a)*Math.cos(el),dy=Math.sin(a)*Math.cos(el),dz=Math.sin(el);
-    boomAdd({x:x+dx*R_*.5,y:y+dy*R_*.5,z:z+.6+dz*R_*.5,vx:dx*sp,vy:dy*sp,vz:dz*sp+1.5+rnd()*2.5,r:.03+rnd()*.07,t:0,life:1.1+rnd()*1.4,c:cols[(rnd()*cols.length)|0]})}
+    boomAdd({x:x+dx*R_*.5,y:y+dy*R_*.5,z:z+.6*q+dz*R_*.5,vx:dx*sp,vy:dy*sp,vz:dz*sp+(1.5+rnd()*2.5)*(q<1?.7:1),r:(.03+rnd()*.07)*(q<1?.6:1),t:0,life:1.1+rnd()*1.4,c:cols[(rnd()*cols.length)|0]})}
   // first gush of blood in every direction, then a fountain that keeps spurting for a moment
-  for(let k=0;k<160;k++){const a=rnd()*TAU,el=.2+rnd()*1.1;bloodDrop(x,y,z+.55,Math.cos(a)*Math.cos(el),Math.sin(a)*Math.cos(el),Math.sin(el),2.5+rnd()*4)}
-  JETS.push({x,y,z:z+.5,t:0,a:rnd()*TAU})}
+  for(let k=0;k<160*q*q;k++){const a=rnd()*TAU,el=.2+rnd()*1.1;bloodDrop(x,y,z+.55*q,Math.cos(a)*Math.cos(el),Math.sin(a)*Math.cos(el),Math.sin(el),(2.5+rnd()*4)*(q<1?.55:1))}
+  if(q===1)JETS.push({x,y,z:z+.5,t:0,a:rnd()*TAU})}
 function fireworks(n){if(!GLW.on)return;if(!GBOOM)boomInit();
   const pal=[[1,.25,.2],[1,.85,.2],[.3,.9,1],[.6,1,.4],[1,.5,.9],[1,1,1]];
   for(let f=0;f<n;f++){const x=2+rnd()*(N-4),y=2+rnd()*(N-4),z=4.5+rnd()*3,c=pal[(rnd()*pal.length)|0],d=f*.25;
@@ -1554,7 +1560,7 @@ function glEmitDynamic(){
     if(c.id%3===0&&c.ghost<=0)dogStep(D,DA,c)}
   if(!WALK){const o=hero,hh=S.hero,g=groundAt(o.x,o.y),mv=clamp(Math.hypot(o.vx,o.vy)/1.5,0,1);o.phd=(o.phd||0)+mv*.2;LO=false;const air=!o.gr&&o.z-g>.08;
     emitModel(D,DA,o.x,o.y,o.z,heading(o,.15),.95*PSC,heroParts(elapsed,mv,o.phd,air,o.swing||0,o.ko>0,hh.look,hh.gear),{ko:o.ko>0,bob:mv>.1&&!air?Math.abs(Math.cos(o.phd))*.03:0})}
-  for(const e of E){if(e.butt)continue;if(e.hurtT>0)e.hurtT-=FDT;const {parts,top}=foeParts(e);e.topH=top;emitModel(D,DA,e.x,e.y,e.z,heading(e,.1),foeScale(e),parts,{flash:e.hurtT>0})}
+  for(const e of E){if(e.butt)continue;if(e.mini){e.topH=1;continue}if(e.hurtT>0)e.hurtT-=FDT;const {parts,top}=foeParts(e);e.topH=top;emitModel(D,DA,e.x,e.y,e.z,heading(e,.1),foeScale(e),parts,{flash:e.hurtT>0})}
   {const M=GCOIN.M;for(const o of O){if(GCOIN.n>=GCOIN.max)break;const a=elapsed*4+o.sd,q=.082*o.big,c=Math.cos(a)*q,d=Math.sin(a)*q,k=GCOIN.n*16;GCOIN.n++;
     M[k]=c;M[k+1]=0;M[k+2]=d;M[k+3]=0;M[k+4]=0;M[k+5]=q;M[k+6]=0;M[k+7]=0;M[k+8]=-d;M[k+9]=0;M[k+10]=c;M[k+11]=0;M[k+12]=o.x;M[k+13]=o.z+.08+Math.sin(elapsed*3+o.sd)*.02;M[k+14]=o.y;M[k+15]=1}}
   glTraffic(D,DA);glLaundry(D,DA);glBirds(D,DA);
@@ -1562,6 +1568,9 @@ function glEmitDynamic(){
   {const geo=D.g;geo.setDrawRange(0,D.n);for(const k of ['position','normal','color']){const at=geo.attributes[k];at.updateRange.offset=0;at.updateRange.count=D.n*3;at.needsUpdate=true}}
 }
 function glRit(){
+  // her helpers are the same shape, knee-high
+  {let k=0;for(const m of E){if(!m.mini)continue;const g=GMINI[k]||(GMINI[k]=mkRit(true));k++;if(m.hurtT>0)m.hurtT-=FDT;if(m.jig>0)m.jig=Math.max(0,m.jig-FDT*1.6);if(m.sqT>0)m.sqT-=FDT;heading(m,.1);updRit(g,m,null,MINIS*m.mz)}
+    for(;k<GMINI.length;k++)GMINI[k].visible=false}
   const e=E.find(x=>x.butt);
   if(e){if(!GRIT)GRIT=mkRit();if(e.hurtT>0)e.hurtT-=FDT;if(e.jig>0)e.jig=Math.max(0,e.jig-FDT*1.6);if(e.sqT>0)e.sqT-=FDT;heading(e,.1);updRit(GRIT,e,null)}else if(GRIT)GRIT.visible=false;
   const c=CORPSE[0];
@@ -1625,7 +1634,7 @@ function glDraw(){
   skyT-=FDT;{const k=WALK?WK.yaw+WK.pitch*9:cam.yaw+cam.tilt*9;if(Math.abs(k-skyK)>1e-5){skyK=k;skyT=0}}if(skyT<=0){skyT=ECO()?.3:.12;const keep=cx;cx=SKYX;try{const k=SKYC.width/W;cx.setTransform(k,0,0,k,0,0);drawSky()}finally{cx=keep}}
   GLW.uT.value=elapsed;GLW.uTime.value=elapsed;glLights();glCamera();glEmitDynamic();glRit();glBoomStep();
   if(WALK){walkCam();GLS.fog.near=9;GLS.fog.far=34}else{GLS.fog.near=112;GLS.fog.far=240}
-  glLinMats();glClouds(WALK?GLPC:GLC);
+  glLinMats();glClouds(WALK?GLPC:GLC);glSparks(WALK?GLPC:GLC);
   // shadows are redrawn every other frame (every third on slower phones); the eye does not notice, the graphics chip does
   if(--GLW.shN<=0||GLW.shDirty){GLR.shadowMap.needsUpdate=true;GLW.shN=ECO()||QL>=1?3:2;GLW.shDirty=false}
   glRender(WALK?GLPC:GLC);
@@ -1655,7 +1664,7 @@ function glLabels(){
 }
 
 /* ---------- entities ---------- */
-let O=[],E=[],PT=[],B=[],T=[],RING=[],BOLT=[],NOTES=[],CHAIN=[],SCORCH=[],FLASH=[],GLOWS=[];
+let O=[],E=[],PT=[],B=[],T=[],RING=[],BOLT=[],NOTES=[],CHAIN=[],SPARK=[],SCORCH=[],FLASH=[],GLOWS=[];
 let FDT=0,VIG=null,FLOCKS=[],flockT=10;
 // cumulus clouds: each one is pre-rendered once as a soft shape mask and a light mask,
 // then tinted for the time of day
@@ -1929,8 +1938,12 @@ function spawnButt(){
 }
 // Riť gets angry at half and at a quarter of her health: faster, lays stink clouds, stomps and calls helpers
 let GAS=[];
-function spawnMinion(x,y){spawnFoe();const m=E[E.length-1];if(!m)return;m.boss=false;m.r=.17;m.hp=m.mhp=m.hp*.35;m.atk*=.5;m.xp*=.3;m.name='Prdík';
-  m.x=clamp(x+(rnd()-.5)*1.2,.4,N-.4);m.y=clamp(y+(rnd()-.5)*1.2,.4,N-.4);m.z=groundAt(m.x,m.y)+1.2;m.vz=3;m.sp*=1.25;burst(m.x,m.y,m.z,'bad',6,2)}
+const MINIS=.4;
+function spawnMinion(x,y){if((foeCount+1)%8===0)foeCount++; // the eighth enemy is a boss, a helper must not be one
+  spawnFoe();const m=E[E.length-1];if(!m)return;m.mini=true;m.fly=false;m.r=.19;m.hp=m.mhp=m.hp*.35;m.atk*=.5;m.xp*=.3;m.name='Prdík';m.mz=.88+rnd()*.26;
+  const a=rnd()*TAU;m.x=clamp(x+Math.cos(a)*.5,.4,N-.4);m.y=clamp(y+Math.sin(a)*.5,.4,N-.4);m.z=groundAt(m.x,m.y)+.9;m.vx=Math.cos(a)*3;m.vy=Math.sin(a)*3;m.vz=4.5;m.sp*=1.25;m.jig=1;m.gr=false;
+  for(let k=0;k<5;k++)miniPuff(m,.8)}
+function miniPuff(m,v){const h=m.hd||0;PUFF.push({x:m.x-Math.cos(h)*.14,y:m.y-Math.sin(h)*.14,z:m.z+.08+rnd()*.08,vx:-Math.cos(h)*v*rnd()+(rnd()-.5)*.4,vy:-Math.sin(h)*v*rnd()+(rnd()-.5)*.4,t:0,life:.6+rnd()*.5,r:.05+rnd()*.05})}
 function buttPhase(e,dt){
   const f=e.hp/e.mhp;
   if((e.phase||0)<1&&f<.5){e.phase=1;e.sp*=1.35;toast('Riť sa nahnevala!','Smrdí, dupe a volá Prdíkov');log('Riť očervenela od zlosti a začala dupať.');SFX.boss();shake=Math.max(shake,.4);for(let k=0;k<2;k++)spawnMinion(e.x,e.y);e.stompT=2}
@@ -1952,6 +1965,7 @@ function fart(e){e.fartPose=.6;e.jig=Math.max(e.jig||0,.8);
 function killFoe(i){
   const e=E[i];E.splice(i,1);S.kills++;
   if(e.butt){if(GLW.on){glBoom(e.x,e.y,e.z);shake=Math.max(shake,.45)}else CORPSE.push({x:e.x,y:e.y,z:e.z,hd:e.hd||0,t:0})}
+  else if(e.mini&&GLW.on)glBoom(e.x,e.y,e.z,.3);
   burst(e.x,e.y,e.z+.2,'bad',e.boss?40:16,e.boss?4:3);SFX.pop(panX(sx_(e.x,e.y,e.z)));
   if(e.butt){log(`Riť je porazená${e.last===hero?', '+esc(S.hero.name)+' jej dal poslednú plácačku':''}! Vzduch na sídlisku sa vyjasnil.`);toast('Riť porazená!','Odmena: kopa bonov');}
   const k=(e.butt?24:e.boss?12:3)*(evOn('invazia')?3:1);for(let j=0;j<k;j++)spawnOrb(e.x,e.y,e.z+.3,e.butt?Math.max(orbVal()*2,incomeOrb(12)/24):orbVal()*2,(rnd()-.5)*3,(rnd()-.5)*3,3+rnd()*3);
@@ -1961,6 +1975,44 @@ function killFoe(i){
   heroXp(e.xp*(e.last===hero?.9:.25));
   if(e.boss&&!e.butt)log(`${e.name} je porazený. ${e.last===hero?esc(S.hero.name)+' zasadil posledný úder.':'Susedia oslavujú.'}`);
 }
+/* sparks of the electricians: no flash of light over the estate, just an arc between two bodies */
+const SPARKT=.34;
+const sparkHand=c=>{const h=c.hd||0,f=.17,q=-.1;return [c.x+Math.cos(h)*f-Math.sin(h)*q,c.y+Math.sin(h)*f+Math.cos(h)*q,c.z+.36]};
+function sparkEnd(c,e){const R=e.butt?.42*ritScale():e.mini?.1:0,d=Math.hypot(e.x-c.x,e.y-c.y)||1;return [e.x-(e.x-c.x)/d*R,e.y-(e.y-c.y)/d*R,e.z+(e.butt?.5*ritScale():e.mini?.2:.18)]}
+function sparkFree(c,e){const a=sparkHand(c),b=sparkEnd(c,e),n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.2);for(let k=1;k<n;k++){const t=k/n;if(groundAt(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)>a[2]+(b[2]-a[2])*t)return false}return true}
+// the path jumps to a new shape some twenty times a second; branches lick the air on the way
+function sparkPaths(q){
+  if(q.e.hp>0&&E.includes(q.e))q.b=sparkEnd(q.c,q.e);const a=sparkHand(q.c),b=q.b,r=mulberry(q.seed+((q.t*22)|0)*977);
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]),n=Math.max(5,Math.min(13,Math.round(L*3.2)+3)),am=.07+Math.min(.11,L*.035),M=[a],out=[];
+  for(let k=1;k<n;k++){const t=k/n,w=am*(.55+.9*Math.sin(t*Math.PI));M.push([a[0]+(b[0]-a[0])*t+(r()-.5)*2*w,a[1]+(b[1]-a[1])*t+(r()-.5)*2*w,a[2]+(b[2]-a[2])*t+(r()-.5)*2*w+Math.sin(t*Math.PI)*L*.05])}
+  M.push(b);out.push([M,1]);
+  for(let k=0;k<(L>1.2?3:2);k++){let p=M[1+((r()*(M.length-2))|0)];const B_=[p],dx=(r()-.5)*.28,dy=(r()-.5)*.28,dz=(r()-.35)*.26;for(let m=0;m<3;m++){p=[p[0]+dx*(.5+r()*.6)+(r()-.5)*.07,p[1]+dy*(.5+r()*.6)+(r()-.5)*.07,Math.max(.02,p[2]+dz*(.5+r()*.6))];B_.push(p)}out.push([B_,.55])}
+  // little claws where it bites
+  for(let k=0;k<4;k++){const g=r()*TAU,u=r()*2-.6,l=.08+r()*.09,m=[b[0]+Math.cos(g)*l,b[1]+Math.sin(g)*l,b[2]+u*l];out.push([[b,m,[m[0]+(r()-.5)*.1,m[1]+(r()-.5)*.1,m[2]+(r()-.5)*.1]],.6])}
+  return out}
+let GARC=null;
+function glSparks(cam3){
+  if(!SPARK.length){if(GARC)GARC.me.visible=false;return}
+  if(!GARC){const max=9000,g=new THREE.BufferGeometry(),at=(n)=>new THREE.BufferAttribute(new Float32Array(max*n),n).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position',at(3));g.setAttribute('aV',at(2));
+    const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+      vertexShader:'attribute vec2 aV;varying vec2 vV;void main(){vV=aV;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:`varying vec2 vV;void main(){float d=abs(vV.x),core=1.0-smoothstep(.07,.2,d),halo=pow(max(0.0,1.0-d),1.5);
+        vec3 c=mix(vec3(.05,.34,1.25),vec3(1.3,1.65,2.0),core);gl_FragColor=vec4(c,max(core,halo*.8)*vV.y);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`});m.userData.lin=1;
+    const me=new THREE.Mesh(g,m);me.frustumCulled=false;me.renderOrder=7;GLS.add(me);GARC={me,g,max}}
+  const P_=GARC.g.attributes.position.array,V_=GARC.g.attributes.aV.array,cp=cam3.position;let n=0;
+  const W0=WALK?.06:Math.max(.075,4.6/SC);
+  const ribbon=(L,k,al)=>{for(let i=0;i<L.length-1;i++){if(n+6>GARC.max)return;const a=L[i],b=L[i+1];
+      let vx,vy,vz;if(WALK){vx=cp.x-a[0];vy=cp.z-a[1];vz=cp.y-a[2]}else{vx=sn*zc;vy=cs*zc;vz=cam.tilt}
+      const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];let x=dy*vz-dz*vy,y=dz*vx-dx*vz,z=dx*vy-dy*vx;const l=Math.hypot(x,y,z)||1,t0=k<1?1-i/(L.length-1)*.75:1,t1=k<1?1-(i+1)/(L.length-1)*.75:1,w0=W0*k*t0/l,w1=W0*k*t1/l;
+      const o=[[a,1,w0],[b,1,w1],[b,-1,w1],[a,1,w0],[b,-1,w1],[a,-1,w0]];
+      for(const [p,sd,w] of o){P_[n*3]=p[0]+x*w*sd;P_[n*3+1]=p[2]+z*w*sd;P_[n*3+2]=p[1]+y*w*sd;V_[n*2]=sd;V_[n*2+1]=al;n++}}};
+  for(const q of SPARK){const f=q.t/SPARKT,al=(1-f*f)*(((q.t*22)|0)%3===2?.6:1);for(const [L,k] of sparkPaths(q))ribbon(L,k,al)}
+  GARC.g.setDrawRange(0,n);for(const [k,m] of [['position',3],['aV',2]]){const at=GARC.g.attributes[k];at.updateRange.offset=0;at.updateRange.count=n*m;at.needsUpdate=true}
+  GARC.me.visible=n>0}
 function hit(e,d,src,crit){
   e.hp-=d;e.last=src;e.hurtT=.18;if(e.butt)e.jig=Math.max(e.jig||0,.6);burst(e.x,e.y,e.z+.25,crit?'ess':'acc',crit?8:3,1.5);
   if(src===hero||crit){float(e.x,e.y,e.z+.6,(crit?'KRIT ':'')+fmt(d),crit?'ess':'fg');SFX.hit(panX(sx_(e.x,e.y,e.z)),crit)}
@@ -1995,8 +2047,10 @@ function step(dt){
     const actDrop=()=>{if(c.act){c.act.spot.busy=null;c.act=null}};
     if(foe&&c.cls!=='Nákupca'&&brave&&fd<(c.cls==='Elektrikár'?4:2.8)){actDrop();
       if(c.cls==='Elektrikár'){const k=fd>2.2?1:-1;tx=c.x+(foe.x-c.x)/fd*k;ty=c.y+(foe.y-c.y)/fd*k;
-        if(c.shotT<=0&&fd<4){c.shotT=1.15;const dz=(foe.z+.2)-(c.z+.45),dd=Math.hypot(foe.x-c.x,foe.y-c.y,dz)||1;
-          B.push({x:c.x,y:c.y,z:c.z+.45,vx:(foe.x-c.x)/dd*6,vy:(foe.y-c.y)/dd*6,vz:dz/dd*6+.6,dmg:atk(c)*.95,src:c,l:1.2})}}
+        if(c.shotT<=0&&fd<4){if(sparkFree(c,foe)){c.shotT=1.15;c.hd=Math.atan2(foe.y-c.y,foe.x-c.x);
+            hit(foe,atk(c)*.9,c);if(!foe.butt){foe.vx*=.4;foe.vy*=.4}
+            SPARK.push({c,e:foe,t:0,seed:(rnd()*1e6)|0,b:sparkEnd(c,foe)});SFX.spark(panX(sx_(c.x,c.y,c.z)))}
+          else{tx=foe.x;ty=foe.y}}}
       else{tx=foe.x;ty=foe.y}
     } else if(foe&&fd<1.5&&!brave){actDrop();tx=c.x-(foe.x-c.x);ty=c.y-(foe.y-c.y)}
     else{
@@ -2027,11 +2081,13 @@ function step(dt){
     const [t]=nearest(targets,e);
     if(t){let x=t.x,y=t.y;if(e.butt){e.wayT=(e.wayT||0)-dt;if(e.wayT<=0){e.wayT=.4;e.way=buttWay(e,t)}if(e.way){x=e.way[0];y=e.way[1]}}steer(e,x,y,e.sp,dt,4.2)}else{e.vx*=.9;e.vy*=.9}
     if(e.butt&&e.gr&&rnd()<dt*.9)e.vz=4.8+rnd()*1.6;
+    if(e.mini&&e.gr&&t&&rnd()<dt*4)e.vz=2.1+rnd()*1.1; // they bounce all the way
     e.vzPrev=e.vz;e.wasGr=e.gr;
     if(e.fly){const g=groundAt(e.x,e.y)+.35+Math.sin(elapsed*4+e.id)*.12;e.vz+=(g-e.z)*20*dt+G*dt;e.vz*=.92}
     body(e,dt,e.butt?0:.2,.85);
     if(e.butt&&e.gr&&!e.wasGr&&e.vzPrev<-3){slamLand(e,!e.landed||e.bigStomp);e.landed=true;
       if(e.bigStomp){e.bigStomp=false;const R=3;for(const c of S.cre.concat(hero.ko>0?[]:[hero])){if(c.x==null||c.ghost>0)continue;const d=Math.hypot(c.x-e.x,c.y-e.y);if(d<R){c.hp-=e.atk*.5*(1-d/R);c.lastHit=elapsed}}ring(e.x,e.y,e.z,R,'bad',.8)}}
+    if(e.mini&&e.gr&&!e.wasGr&&e.vzPrev<-1){e.sqT=.2;e.jig=.8;if(rnd()<.5)for(let k=0;k<2;k++)miniPuff(e,.5)}
     e.ph+=Math.hypot(e.vx,e.vy)*dt*6+dt*(e.fly?20:0);
     for(const c of targets){
       const dx=c.x-e.x,dy=c.y-e.y,rr=c.r+e.r+.1;
@@ -2058,6 +2114,7 @@ function step(dt){
   for(let i=T.length-1;i>=0;i--){const t=T[i];t.t-=dt;t.z+=.7*dt;if(t.t<=0)T.splice(i,1)}
   for(let i=RING.length-1;i>=0;i--){RING[i].t+=dt;if(RING[i].t>RING[i].dur)RING.splice(i,1)}
   for(let i=BOLT.length-1;i>=0;i--){BOLT[i].t+=dt;if(BOLT[i].t>.18)BOLT.splice(i,1)}
+  for(let i=SPARK.length-1;i>=0;i--){SPARK[i].t+=dt;if(SPARK[i].t>SPARKT)SPARK.splice(i,1)}
   for(let i=CHAIN.length-1;i>=0;i--){CHAIN[i].t+=dt;if(CHAIN[i].t>.25)CHAIN.splice(i,1)}
   for(let i=FLASH.length-1;i>=0;i--){FLASH[i].t+=dt;if(FLASH[i].t>.35)FLASH.splice(i,1)}
   for(let i=SCORCH.length-1;i>=0;i--){SCORCH[i].t-=dt;if(SCORCH[i].t<=0)SCORCH.splice(i,1)}
@@ -2842,6 +2899,7 @@ function drawFX(gl){
   if(!WALK)for(const r of RING){const k=r.t/r.dur;const R=r.R*(.3+.7*Math.sqrt(k));cx.strokeStyle=col(r.col,1-k);cx.lineWidth=3*(1-k)+.6;cx.beginPath();
     for(let a=0;a<=24;a++){const ang=a/24*TAU;const p=P(r.x+Math.cos(ang)*R,r.y+Math.sin(ang)*R,r.z+.03);a?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1])}cx.stroke()}
   for(const b of BOLT)drawBolt(b);
+  if(!GLW.on)for(const q of SPARK){const al=1-q.t/SPARKT;for(const [L,k] of sparkPaths(q))for(const [w,c] of [[5,`rgba(70,150,255,${.35*al*k})`],[1.6,`rgba(240,250,255,${al*k})`]]){cx.strokeStyle=c;cx.lineWidth=w*k;cx.beginPath();L.forEach((p,i)=>{const o=P(...p);i?cx.lineTo(o[0],o[1]):cx.moveTo(o[0],o[1])});cx.stroke()}}
   for(const c of CHAIN){const al=1-c.t/.25,a=P(...c.a),bb=P(...c.b);const r=mulberry(c.seed|0);
     for(const [w,colr] of [[5,`hsla(${c.h},90%,70%,${.35*al})`],[1.8,`rgba(245,250,255,${al})`]]){cx.strokeStyle=colr;cx.lineWidth=w;cx.beginPath();cx.moveTo(a[0],a[1]);
       for(let q=1;q<8;q++){const t=q/8;cx.lineTo(a[0]+(bb[0]-a[0])*t+(r()-.5)*14,a[1]+(bb[1]-a[1])*t+(r()-.5)*14)}cx.lineTo(bb[0],bb[1]);cx.stroke()}}
@@ -3107,7 +3165,7 @@ function angryEyes(s0,u0,w,h,col){return (q,ko)=>{const ink='#140c0c';
     q([[s-sg*w*1.2,u0+h*1.9],[s+sg*w*1.2,u0+h*1.2],[s+sg*w*1.2,u0+h*1.7],[s-sg*w*1.2,u0+h*2.4]],ink)}}}
 function crown(L_,u,w){const g='#ffd23f';BX(L_,[-w,w,-w,w,u,u+.06],g);for(const [a,s] of [[w,w],[w,-w],[-w,w],[-w,-w],[w,0],[-w,0],[0,w],[0,-w]])BX(L_,[a-.025,a+.025,s-.025,s+.025,u+.06,u+.13],g);BX(L_,[w,w+.01,-.03,.03,u+.015,u+.045],'#d8402f')}
 function foeParts(e){
-  const v=e.butt?-1:ED.fv,ph=e.ph||0,sw=Math.sin(ph*1.6),L_=[];let top=.4;
+  const v=e.butt||e.mini?-1:ED.fv,ph=e.ph||0,sw=Math.sin(ph*1.6),L_=[];let top=.4;
   if(v===0){const g='#7b7a80',pk='#e6a3b0';
     BX(L_,[-.22,.18,-.11,.11,.06,.24],g);BX(L_,[.14,.34,-.085,.085,.08,.22],g,{face:angryEyes(.042,.18,.022,.018)});
     BX(L_,[.34,.38,-.025,.025,.12,.16],'#ff8fa3');BX(L_,[.15,.19,.05,.11,.2,.29],pk);BX(L_,[.15,.19,-.11,-.05,.2,.29],pk);
@@ -3160,11 +3218,11 @@ function foeParts(e){
     top=.95}
   if(e.boss&&!e.butt)crown(L_,top,v===5||v===3?.12:.08);
   return {parts:L_,top:top+(e.boss&&!e.butt?.13:0)}}
-function foeScale(e){if(e.butt)return 1.55*ritScale();const v=ED.fv;return e.r*(v===3||v===5?2.1:2.5)*foeGrow()}
+function foeScale(e){if(e.butt)return 1.55*ritScale();if(e.mini)return (GLW.on?1:1.24)*MINIS*(e.mz||1);const v=ED.fv;return e.r*(v===3||v===5?2.1:2.5)*foeGrow()}
 function drawFoe3D(e){
   if(e.hurtT>0)e.hurtT-=FDT;if(e.jig>0)e.jig=Math.max(0,e.jig-FDT*1.6);if(e.sqT>0)e.sqT-=FDT;
   const {parts,top}=foeParts(e),S_=foeScale(e);
-  let sq=null;if(e.butt){if(e.sqT>0){const k=e.sqT/.25;sq=[1+.18*k,1+.18*k,1-.28*k]}else if(!e.gr){const k=clamp(e.vz/6,-1,1);sq=[1-.08*k,1-.08*k,1+.14*k]}else if(e.fartPose>0)sq=[1.06,1.06,.95]}
+  let sq=null;if(e.butt||e.mini){if(e.sqT>0){const k=e.sqT/.25;sq=[1+.18*k,1+.18*k,1-.28*k]}else if(!e.gr){const k=clamp(e.vz/6,-1,1);sq=[1-.08*k,1-.08*k,1+.14*k]}else if(e.fartPose>0)sq=[1.06,1.06,.95]}
   drawModel(cx,e.x,e.y,e.z,heading(e,.1),S_,parts,{sq,flash:e.hurtT>0&&!e.butt});
   return top*S_}
 function slamLand(e,big){
@@ -3304,7 +3362,7 @@ function enterEra(announce){
   if(!announce){rateHist.length=0;rateBucket=0} // a rebuilt estate must not remember the income of the old one
   ED=eraDef(S.era);G=ED.g/45;
   document.documentElement.style.setProperty('--hue',ED.hue);
-  O=[];E=[];B=[];PT=[];PUFF=[];GAS=[];EV=null;$('#evBar').hidden=true;FLOCKS=[];CORPSE=[];foeT=14;foeCount=0;buttT=60;
+  O=[];E=[];B=[];SPARK=[];PT=[];PUFF=[];GAS=[];EV=null;$('#evBar').hidden=true;FLOCKS=[];CORPSE=[];foeT=14;foeCount=0;buttT=60;
   buildTerrain();
   for(const c of S.cre){c.hp=null;placeCre(c,announce)}
   placeHero(announce);
