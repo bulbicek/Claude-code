@@ -3,11 +3,12 @@
 Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkových textúr).
 
 ## Obsah
-- `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.6). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
+- `zdroj/rit-versus-panelaky.html` – aktuálny zdroj (verzia 2.7). Na mieste `<!--THREEJS-->` sa pri zostavení vkladá Three.js r128.
 - `build/index-web.html` – hotová, samostatná webová verzia (Three.js vložená, dá sa otvoriť priamo v prehliadači).
 - `build/build.py`, `build/prefix.html`, `build/three.min.js`, `build/three-post.js` (bloom) – zostavenie webovej verzie.
-- `apk/` – Android APK 2.6 (versionCode 29) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
+- `apk/` – Android APK 2.7 (versionCode 30) a stabilná 1.2. Podpísané kľúčom `kluc/rit-release.jks` (alias `rit`, návod v `kluc/README.md`).
 - `zalohy/` – staršie verzie a medzistavy:
+  - `rit-2.6.html` – pred pukmi hokejistov
   - `rit-2.5.html` – pred výbojmi elektrikárov a malými Riťami
   - `rit-2.4.html` – posledná verzia s mapou 20×20 a oblým rozhraním
   - `rit-2.3.html` – posledná verzia s plochou oblohou
@@ -24,6 +25,7 @@ Slovenská idle hra na sídlisku zo 70. rokov (WebGL / Three.js, bez obrázkový
   - `rit-versus-panelaky-1.2-stabilna.html`, `rit-textury-v1.html`
 
 ## Verzie
+- **2.7** – hokejisti strieľajú puky: nápriah, švih, puk kĺže po zemi a odráža sa od panelákov aj nepriateľov; zblízka stále udrú hokejkou.
 - **2.6** – elektrikári útočia elektrickým výbojom od ruky k nepriateľovi (bez osvetlenia sveta), Prdíci sú malé Rite, menšie logo na mobile.
 - **2.5** – mapa 30×30: hlavná cesta, dve priečne, šesť okrskov; nové štvorcové logo (`logo/`), nové rozhranie s ostrými hranami (betón, smalt, hliník, displeje). Bony a nepriatelia prichádzajú bližšie k ľuďom, tempo ostalo. APK sa zostavuje cez `build/android/mkapk.py`.
 - **2.4** – nové 3D mraky, ktoré stoja v priestore okolo sídliska a pod ním (pri prechádzke nad hlavou); slnko, mesiac a hviezdy majú pevné smery podľa tieňov; obloha sleduje otáčanie, náklon aj pohľad hrdinu bez sekania.
